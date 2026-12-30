@@ -19,11 +19,12 @@ button{font:bold 12px Verdana;color:var(--ink);background:var(--panel);border:2p
 #panel{position:fixed;inset:8% 6%;background:var(--panel);border:2px solid var(--gold);border-radius:14px;padding:14px;overflow:auto;display:none;z-index:3}
 #panel button{display:block;margin:6px 0;width:100%;text-align:left}#panel canvas{width:min(100%,70vh);margin:auto}
 #menu{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px))}
+#fs{position:fixed;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top,0px))}
 #err{position:fixed;left:0;right:0;bottom:0;background:#8b1e1e;padding:8px;display:none;z-index:9;white-space:pre-wrap}
 </style></head><body>
 <div id="hud"></div><canvas id="mini" width="120" height="120"></canvas><div id="msg"></div><div id="joy"><i></i></div>
 <div id="btns"><button id="atk">AANVAL</button><button id="jmp">SPRING / ZWEEF</button><button id="ctx">ACTIE</button><button id="run">REN</button><button id="bld">BOUW</button><button id="bag">TAS</button><button id="map">KAART</button></div>
-<div id="panel"></div><button id="menu" aria-label="Menu">☰ MENU</button><div id="err"></div>
+<div id="panel"></div><button id="menu" aria-label="Menu">☰ MENU</button><button id="fs">⛶ VOLLEDIG SCHERM</button><div id="err"></div>
 <script>
 function fail(m){const e=document.getElementById('err');e.style.display='block';e.textContent+=m+'\n'}
 onerror=(m,s,l)=>fail('Fout: '+m+' (regel '+l+')');
@@ -104,10 +105,12 @@ function bed(x,y,z){box(x,y+.45,z,1.4,.5,2.4,0x7a5230);box(x,y+.75,z+.2,1.3,.2,1
 
 const P={x:0,y:4.2,z:18,vy:0,yaw:0,face:PI,hp:100,max:100,o2:100,coins:30,wood:10,wpn:0,ground:true,climb:null,land:0,atk:0,inv:0};
 let time=.3,paused=false,kills=0;
-const W=[['Houten speer',1,3.2,0],['IJzeren zwaard',2,3.4,60],['Jachtboog',2,22,90],['Zonnespeer',4,4.2,160]];
-let xp=0,ready=false,noSave=false,warned=0;const built=[],opened=new Set,owned=[0],lvl=[0,0,0,0],G={},tps=[],npcs=[];let erts=0,drank=0;
+const W=[['Houten speer',1,3.2,0],['IJzeren zwaard',2,3.4,60],['Jachtboog',2,22,90],['Zonnespeer',4,4.2,160],['Stalen zwaard',3,3.6,130],['Strijdbijl',7,3,280],['Elfenboog',5,30,240]];
+const isBow=i=>i==2||i==6,tas=[0];let Q=null;const done=[];
+function give(i){if(!owned.includes(i))owned.push(i);if(!tas.includes(i)){if(tas.length>=3)return say(W[i][0]+' ligt in de stadsopslag (tas vol)');tas.push(i)}P.wpn=i}
+let xp=0,ready=false,noSave=false,warned=0;const built=[],opened=new Set,owned=[0],lvl=[0,0,0,0,0,0,0],G={},tps=[],npcs=[];let erts=0,drank=0;
 let y=house(-18,-8,10,9,0xe6d6ad,'Apotheek');act(-19,y,-10,3,'WINKEL',()=>shop('Apotheek',[['Genezen (10 munten)',10,()=>P.hp=P.max],['Levenselixer, +25 max HP (50 munten)',50,()=>{P.max+=25;P.hp=P.max}]]));
-y=house(18,-8,10,9,0xc9b9a0,'Wapenshop');act(17,y,-10,3,'WINKEL',()=>shop('Wapenshop',W.slice(1).map((w,i)=>[w[0]+' ('+w[3]+' munten)'+(owned.includes(i+1)?', in bezit: uitrusten':''),owned.includes(i+1)?0:w[3],()=>{if(!owned.includes(i+1))owned.push(i+1);P.wpn=i+1}])));
+y=house(18,-8,10,9,0xc9b9a0,'Wapenshop');act(17,y,-10,3,'WINKEL',()=>shop('Wapenshop',W.slice(1).map((w,i)=>[w[0]+' ('+w[3]+' munten)'+(owned.includes(i+1)?', in bezit: uitrusten':''),owned.includes(i+1)?0:w[3],()=>give(i+1)])));
 y=house(-18,20,9,8,0xb8c4a8,'Herberg');bed(-21,y,18);
 house(20,22,8,8,0xd4b08c,'Smidse');
 box(0,4.6,0,4,1.2,4,0x8a857a);box(0,6.5,0,1,3,1,0xe0a84a);
@@ -130,13 +133,15 @@ const builds=[['Kampvuur',3,(x,z)=>{const b=H(x,z);box(x,b+.2,z,1.2,.3,.3,0x5a38
 ['Brug',8,(x,z)=>{const fx=-sin(P.yaw),fz=-cos(P.yaw),ax=abs(fx)>abs(fz),s=ax?Math.sign(fx):Math.sign(fz),b=max(P.y,1)-.15;for(let i=0;i<12;i++)solid(P.x+(ax?s*(i*3+1):0),b,P.z+(ax?0:s*(i*3+1)),ax?3:3.5,.3,ax?3.5:3,0x9a7448)}],
 ['Hut',12,(x,z)=>house(x,z-3,7,6,0xb89668)],['Toren',15,(x,z)=>tower(x,z-4,null,10)],
 ['Eigen huis met bed',20,(x,z)=>{const b=house(x,z-5,10,9,0xe0c9a0,'Mijn huis');bed(x-3,b,z-7)}]];
-function panel(html){const p=$('panel');p.innerHTML=html+'<button id="x">Sluiten</button>';p.style.display='block';paused=true;$('x').onclick=close}
+function panel(html){if(document.pointerLockElement)document.exitPointerLock();const p=$('panel');p.innerHTML=html+'<button id="x">Sluiten</button>';p.style.display='block';paused=true;$('x').onclick=close}
 function close(){$('panel').style.display='none';paused=false}
 function list(title,items){panel('<h3>'+title+'</h3>');items.forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('panel').insertBefore(b,$('x'))})}
-function shop(n,items){list(n+', '+P.coins+' munten',items.map(([l,c,fn])=>[l,()=>{if(P.coins<c)return say('Niet genoeg munten');P.coins-=c;fn();close();say('Gelukt')}]))}
+function shop(n,items){list(n+', '+P.coins+' munten',items.map(([l,c,fn])=>[l,()=>{if(P.coins<c)return say('Niet genoeg munten');P.coins-=c;close();say('Gelukt');fn()}]))}
 function buildMenu(){list('Bouwen, '+P.wood+' hout (sla bomen voor meer)',builds.map(([n,c,fn])=>[n+' ('+c+' hout)',()=>{if(P.wood<c)return say('Niet genoeg hout');const x=P.x-sin(P.yaw)*4,z=P.z-cos(P.yaw)*4;if(n!='Brug'&&H(x,z)<.5)return say('Niet in het water');P.wood-=c;built.push([builds.findIndex(b=>b[0]==n),x,z,P.x,P.y,P.z,P.yaw]);fn(x,z);close()}]))}
-function bag(){const q=[['Activeer alle torens',TW.filter(t=>t.on).length,5],['Versla monsters',min(kills,8),8],['Ontdek locaties',found.size,places.length]];
-panel(`<h3>Tas</h3>Munten ${P.coins}, hout ${P.wood}, erts ${erts}, levensdrank ${drank}<h3>Spullen en wat ze doen</h3>${Object.values(G).join('<br>')||'Nog geen. Koop ze in de steden.'}<h3>Wapens</h3>${owned.map(i=>W[i][0]+(i==P.wpn?' (in hand)':'')).join('<br>')}<h3>Opdrachten</h3>${q.map(a=>a[0]+': '+a[1]+'/'+a[2]+(a[1]>=a[2]?' ✓':'')).join('<br>')}<h3>Ontdekt</h3>${[...found].join(', ')||'Nog niets'}`);if(drank)btn('Drink levensdrank (vult HP)',()=>{drank--;P.hp=P.max;close()})}
+function bag(){list('Tas ('+tas.length+'/3 wapens)',tas.map((i,n)=>[(n+1)+'. '+W[i][0]+', schade '+(W[i][1]+lvl[i])+(i==P.wpn?' (in hand)':''),()=>{P.wpn=i;close()}]));
+btn('Levensdrank '+drank+'/5: drinken',()=>{if(!drank)return;drank--;P.hp=P.max;close()});
+const p=document.createElement('p');p.innerHTML=`Munten ${P.coins}, hout ${P.wood}, erts ${erts}<br>Missie: ${Q?QS[Q.i][1]:'geen (kijk op een missiebord)'}<br>Missies gehaald: ${done.length}/${QS.length}<br>Spullen: ${Object.values(G).join(', ')||'geen'}<br>Ontdekt: ${[...found].join(', ')||'nog niets'}`;$('panel').insertBefore(p,$('x'))}
+function store(){list('Opslag. In je tas: '+tas.length+'/3',owned.map(i=>[(tas.includes(i)?'In tas: ':'In opslag: ')+W[i][0],()=>{const n=tas.indexOf(i);if(n>=0){if(tas.length<2)return say('Houd minstens 1 wapen bij je');tas.splice(n,1);if(P.wpn==i)P.wpn=tas[0]}else{if(tas.length>=3)return say('Tas vol: leg eerst iets in de opslag');tas.push(i)}store()}]))}
 
 // Kaart en mist
 const fog=new Set;function reveal(x,z,r){const a=(x+800)/20|0,b=(z+800)/20|0;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)if(i*i+j*j<=r*r)fog.add((a+i)+','+(b+j))}
@@ -144,7 +149,7 @@ const base=document.createElement('canvas');base.width=base.height=400;{const g=
 function drawMap(g,s,full){g.save();g.fillStyle='#222';g.fillRect(0,0,s,s);const k=full?s/1600:s/160;g.translate(s/2,s/2);g.scale(k,k);if(!full)g.translate(-P.x,-P.z);g.drawImage(base,-800,-800,1600,1600);
 g.fillStyle='#c9d2d8';for(let i=0;i<80;i++)for(let j=0;j<80;j++)if(!fog.has(i+','+j))g.fillRect(i*20-800,j*20-800,20.5,20.5);
 const dot=(x,z,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r/k,0,7);g.fill()};TW.forEach(t=>dot(t.x,t.z,t.on?'#08f':'#555'));
-g.fillStyle='#000';g.font=(11/k)+'px Verdana';places.forEach(p=>found.has(p[0])&&g.fillText(p[0],p[1],p[2]));dot(P.x,P.z,'#e22',5);g.restore()}
+g.fillStyle='#000';g.font=(11/k)+'px Verdana';places.forEach(p=>found.has(p[0])&&g.fillText(p[0],p[1],p[2]));if(Q){const q=QS[Q.i];dot(q[4],q[5],'#f0f',6)}dot(P.x,P.z,'#e22',5);g.restore()}
 function btn(l,fn){const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('panel').insertBefore(b,$('x'))}
 function warp(t){P.x=t.x;P.z=t.z+3;P.y=H(P.x,P.z)+.3;P.vy=0;P.climb=null;close();say('Geteleporteerd naar '+t.name)}
 function bigMap(){panel('<canvas width="600" height="600" id="bm"></canvas>');drawMap($('bm').getContext('2d'),600,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}
@@ -160,16 +165,41 @@ const slash=new T.Mesh(new T.RingGeometry(1.2,2.2,16,1,.3,2.5),new T.MeshBasicMa
 
 // Monsters en buit
 const mons=[],loot=[],arrows=[];
-for(const[x,z]of[[55,-50],[60,40],[-80,-70],[-130,-100],[-150,-135],[140,-120],[160,-140],[-180,130],[180,150],[30,-200],[-30,100],[-100,30],[430,60],[450,-120],[650,150],[80,-440],[-120,-480],[90,440],[-90,470],[160,600]]){const g=new T.Group(),m=new T.MeshLambertMaterial({color:0x6d3f78});const b=box(0,.9,0,1.3,1,1.8,0,g),h=box(0,1.5,1,.8,.7,.7,0,g);b.material=h.material=m;box(-.2,1.6,1.36,.15,.12,.05,0xffd23f,g);box(.2,1.6,1.36,.15,.12,.05,0xffd23f,g);for(const a of[-.5,.5])for(const c of[-.6,.6])box(a,.25,c,.25,.6,.25,0x3a2244,g);scene.add(g);mons.push({g,m,x,z,hx:x,hz:z,hp:5,flash:0,kx:0,kz:0,cd:0,dead:0})}
-function hit(m,dmg){m.hp-=dmg;m.flash=.25;const a=Math.atan2(m.x-P.x,m.z-P.z);m.kx=sin(a)*14;m.kz=cos(a)*14;if(m.hp<=0){m.dead=30;m.g.visible=false;kills++;gain(20);const c=box(m.x,H(m.x,m.z)+.8,m.z,.5,.5,.12,0xffd23f);loot.push({c,x:m.x,z:m.z})}}
+// naam, hp, schade, snelheid, kleur, maat, xp, munten, vorm
+const MT=[['Blubber',4,6,2.5,0x55b86a,.8,10,8,'blob'],['Wolf',7,10,7,0x777a80,.9,18,12,'beest'],['Everzwijn',14,16,5,0x7a4a30,1.2,25,18,'beest'],['Spin',10,12,6,0x2b2230,1,22,15,'spin'],['Schorpioen',18,18,4.5,0xb0531f,1.1,32,22,'spin'],['Schim',12,14,4,0xbfe8ff,1.1,35,25,'geest'],['IJstrol',35,26,3,0x9fd4e8,1.8,60,40,'reus'],['Rotsgolem',45,30,2.4,0x6d665c,2,75,50,'reus'],['Vuurdraak',160,35,5,0xc0301f,3,300,300,'draak']];
+function spawn(t,x,z,quest){const d=MT[t],g=new T.Group(),m=new T.MeshLambertMaterial({color:d[4],transparent:d[8]=='geest',opacity:d[8]=='geest'?.6:1});
+const b=(x,y,z,w,h,l,own)=>{const o=box(x,y,z,w,h,l,0x221a22,g);if(!own)o.material=m;return o},v=d[8];let top=2.2;
+if(v=='blob'){b(0,.6,0,1.4,1.1,1.4);top=1.7}else if(v=='geest'){b(0,1.6,0,1,1.2,.8);b(0,.8,0,.6,.6,.5)}else if(v=='reus'){b(0,1.7,0,1.4,1.5,.9);b(0,2.8,.1,.8,.7,.7);for(const q of[-1,1]){b(q*.95,1.6,0,.4,1.6,.4);b(q*.4,.5,0,.5,1,.5)}top=3.5}
+else{b(0,.9,0,1.2,.8,1.8);b(0,1.4,1,.8,.7,.7);const n=v=='spin'?[-.7,-.25,.25,.7]:[-.6,.6];for(const q of[-.6,.6])for(const c of n)b(v=='spin'?q*1.5:q*.8,.3,c,v=='spin'?.7:.25,.6,.2,true);
+if(v=='draak')for(const q of[-1,1]){b(q*1.6,1.5,0,2,.1,1.2);b(q*.25,2,1,.15,.5,.15,true)}if(t==4)b(0,1.9,-.9,.25,1.4,.25,true);if(t==2)for(const q of[-.3,.3])box(q,1.2,1.45,.12,.12,.4,0xffffff,g)}
+const ey=v=='reus'?2.9:v=='geest'?1.9:v=='blob'?.8:1.55,ez=v=='blob'?.72:v=='geest'?.42:v=='reus'?.47:1.37;for(const q of[-.2,.2])box(q,ey,ez,.15,.12,.05,0xffd23f,g);
+const bar=box(0,top+.3,0,1.2,.14,.14,0xff4030,g);g.scale.setScalar(d[5]);scene.add(g);
+const o={t,g,m,bar,x,z,hx:x,hz:z,hp:d[1],flash:0,kx:0,kz:0,cd:0,dead:0,quest};mons.push(o);return o}
+[[0,55,-50],[0,60,40],[0,-30,100],[0,-100,30],[1,-80,-70],[1,-130,-100],[1,30,-200],[2,-180,130],[2,180,150],[5,-150,-135],[5,-150,-142],[2,140,-120],[1,160,-140],[3,90,440],[3,-90,470],[3,160,600],[4,430,60],[4,450,-120],[4,650,150],[6,80,-440],[6,-120,-480],[7,200,-210],[7,-260,90],[5,-550,120],[1,120,-30]].forEach(a=>spawn(...a));
+// stad, titel, monster (-1 = pakketje), aantal, x, z, xp, munten, level
+const QS=[[0,'Blubbers bij de rivier',0,3,60,45,60,30,1],[0,'Wolvenroedel in het noorden',1,3,30,-200,110,50,2],[0,'Breng een pakket naar Lianendam',-1,0,0,550,90,60,2],[0,'Spoken in de Galmgrot',5,3,-150,-125,160,80,3],
+[1,'Junglespinnen verjagen',3,4,90,440,140,70,2],[1,'Wilde zwijnen',2,3,-110,480,130,70,3],[1,'Breng een pakket naar Goudpoort',-1,0,550,0,120,90,3],
+[2,'Schorpioenenplaag',4,4,450,-120,200,110,3],[2,'De wandelende rots',7,1,650,150,220,150,5],[2,'Breng een pakket naar Rijpburg',-1,0,0,-550,150,110,4],
+[3,'IJstrollen op jacht',6,2,80,-440,220,140,4],[3,'Versla de Vuurdraak',8,1,-120,-470,500,400,8],[3,'Breng een pakket naar Havenstad',-1,0,-550,0,180,130,5],
+[4,'Schimmen aan de kust',5,4,-550,95,230,140,5],[4,'Golems bij de haven',7,2,-550,-95,320,200,7]],CN=['Zonnehave','Lianendam','Goudpoort','Rijpburg','Havenstad'];
+const beam=new T.Mesh(new T.CylinderGeometry(.6,.6,60,8,1,true),new T.MeshBasicMaterial({color:0xff55ff,transparent:true,opacity:.35,side:2,fog:false}));beam.visible=false;scene.add(beam);
+function clearQ(){mons.filter(m=>m.quest).forEach(m=>{scene.remove(m.g);mons.splice(mons.indexOf(m),1)});Q=null;beam.visible=false}
+function startQ(i,left){clearQ();const q=QS[i];Q={i,left:left??q[3]};for(let n=0;n<Q.left;n++){let x,z,k=0;do{x=q[4]+(R()-.5)*16;z=q[5]+(R()-.5)*16}while(H(x,z)<0&&++k<20);spawn(q[2],x,z,true)}beam.position.set(q[4],H(q[4],q[5])+30,q[5]);beam.visible=true}
+function finish(){const q=QS[Q.i],again=done.includes(Q.i),x=again?q[6]/2|0:q[6];if(!again)done.push(Q.i);P.coins+=q[7];clearQ();say('Missie gehaald! +'+x+' XP, +'+q[7]+' munten');gain(x);save()}
+function board(c){list('Missies in '+CN[c]+(Q?' (nu: '+QS[Q.i][1]+')':''),QS.map((q,i)=>[q,i]).filter(a=>a[0][0]==c).map(([q,i])=>[(done.includes(i)?'✓ ':'')+q[1]+(q[3]?' ('+q[3]+'x '+MT[q[2]][0]+')':'')+', '+(done.includes(i)?q[6]/2|0:q[6])+' XP, level '+q[8],()=>{if(level()<q[8])return say('Je hebt level '+q[8]+' nodig');startQ(i);close();say('Missie gestart: volg de roze lichtstraal')}]));if(Q)btn('Huidige missie stoppen',()=>{clearQ();close()})}
+function post(x,z,label,c,fn){const y=H(x,z);solid(x,y+.8,z,1.8,1.6,.6,c);box(x,y+1.8,z,2.1,.35,.8,0xe0a84a);act(x,y,z,2.6,label,fn)}
+[[-7,-1,7,-1],...[[0,550],[550,0],[0,-550],[-550,0]].map(([x,z])=>[x-9,z,x,z-12])].forEach(([a,b,c,d],i)=>{post(a,b,'MISSIES',0x6b4a2b,()=>board(i));post(c,d,'OPSLAG',0x3d5f8f,store)});
+function hit(m,dmg){const d=MT[m.t];if(d[8]=='geest'&&!isBow(P.wpn)&&P.wpn!=3){dmg=1;say('Schimmen raak je alleen goed met een boog of Zonnespeer')}if(m.t==7)dmg=max(1,dmg-3);
+m.hp-=dmg;m.flash=.25;const a=Math.atan2(m.x-P.x,m.z-P.z),k=14/(d[5]*d[5]);m.kx=sin(a)*k;m.kz=cos(a)*k;
+if(m.hp<=0){m.dead=60;m.g.visible=false;kills++;const c=box(m.x,H(m.x,m.z)+.8,m.z,.5,.5,.12,0xffd23f);loot.push({c,x:m.x,z:m.z,n:d[7]});gain(d[6]);if(m.quest){scene.remove(m.g);mons.splice(mons.indexOf(m),1);if(Q&&!--Q.left)finish()}}}
 function attack(){if(P.atk>0||paused||P.climb)return;P.atk=.4;const w=W[P.wpn],fx=sin(P.face),fz=cos(P.face);
-if(P.wpn==2){const a=box(P.x,P.y+1.4,P.z,.1,.1,1,0xfff2b0);a.rotation.y=P.face;arrows.push({a,vx:fx*40,vz:fz*40,t:w[2]/40});return}
-for(const m of mons)if(!m.dead&&hypot(m.x-P.x,m.z-P.z)<w[2]&&(m.x-P.x)*fx+(m.z-P.z)*fz>-.5)hit(m,w[1]+lvl[P.wpn]);
+if(isBow(P.wpn)){const a=box(P.x,P.y+1.4,P.z,.1,.1,1,0xfff2b0);a.rotation.y=P.face;arrows.push({a,vx:fx*40,vz:fz*40,t:w[2]/40,d:w[1]+lvl[P.wpn]});return}
+for(const m of [...mons])if(!m.dead&&hypot(m.x-P.x,m.z-P.z)<w[2]+MT[m.t][5]-1&&(m.x-P.x)*fx+(m.z-P.z)*fz>-.5)hit(m,w[1]+lvl[P.wpn]);
 trees.forEach((t,i)=>{if(t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<2.5){P.wood+=2;say('+2 hout');if(!--t.hp){const z=new T.Matrix4().makeScale(0,0,0);tparts.forEach(o=>{o.setMatrixAt(i,z);o.instanceMatrix.needsUpdate=true})}}})}
 let mt;function say(t){$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',2500)}
 
 // Werkbank, teleport en steden
-function bench(x,z){const y=H(x,z);solid(x,y+.6,z,2.4,1.2,1.2,0x7a5230);box(x-.6,y+1.35,z,.7,.3,.4,0x555b60);act(x,y,z,2.8,'WERKBANK',()=>{const i=P.wpn,c=20*(lvl[i]+1);list('Werkbank: '+P.coins+' munten, '+P.wood+' hout, '+erts+' erts',[[W[i][0]+' niveau '+lvl[i]+', schade '+(W[i][1]+lvl[i])+'. Verbeter: '+c+' munten, 4 hout, 1 erts',()=>{if(lvl[i]>=5)return say('Maximaal niveau');if(P.coins<c||P.wood<4||erts<1)return say('Te weinig materiaal (erts krijg je van monsters)');P.coins-=c;P.wood-=4;erts--;lvl[i]++;close();say('Wapen verbeterd')}],['Maak levensdrank: 3 hout, 1 erts',()=>{if(P.wood<3||erts<1)return say('Te weinig materiaal');P.wood-=3;erts--;drank++;close();say('Levensdrank gemaakt')}]])})}
+function bench(x,z){const y=H(x,z);solid(x,y+.6,z,2.4,1.2,1.2,0x7a5230);box(x-.6,y+1.35,z,.7,.3,.4,0x555b60);act(x,y,z,2.8,'WERKBANK',()=>{const i=P.wpn,c=20*(lvl[i]+1);list('Werkbank: '+P.coins+' munten, '+P.wood+' hout, '+erts+' erts',[[W[i][0]+' niveau '+lvl[i]+', schade '+(W[i][1]+lvl[i])+'. Verbeter: '+c+' munten, 4 hout, 1 erts',()=>{if(lvl[i]>=5)return say('Maximaal niveau');if(P.coins<c||P.wood<4||erts<1)return say('Te weinig materiaal (erts krijg je van monsters)');P.coins-=c;P.wood-=4;erts--;lvl[i]++;close();say('Wapen verbeterd')}],['Maak levensdrank: 3 hout, 1 erts',()=>{if(P.wood<3||erts<1)return say('Te weinig materiaal');if(drank>=5)return say('Je tas zit vol met drankjes');P.wood-=3;erts--;drank++;close();say('Levensdrank gemaakt')}]])})}
 function portal(name,x,z,on){const y=H(x,z),r=new T.Mesh(new T.TorusGeometry(1.6,.18,8,24),new T.MeshBasicMaterial({color:0x6ff5ff}));r.position.set(x,y+1.8,z);scene.add(r);const t={name,x,z,on};tps.push(t);act(x,y,z,2.8,'TELEPORT',()=>{t.on=true;list('Teleporteren (deze plek is geactiveerd)',tps.filter(a=>a.on&&a!=t).map(a=>[a.name,()=>warp(a)]))})}
 const goods={mantel:['Woestijnmantel',40,'beschermt tegen de hitte van de woestijn'],jas:['Bontjas',40,'beschermt tegen de kou in het ijsland'],vin:['Zwemvliezen',50,'sneller zwemmen en langer duiken'],laars:['Renlaarzen',80,'35% sneller lopen'],cape:['Zweefcape',90,'veel langzamer dalen tijdens zweven']};
 const sell=(n,keys)=>shop(n,keys.map(k=>{const[l,c,u]=goods[k];return[l+(G[k]?' (in bezit)':' ('+c+' munten)')+': '+u,G[k]?0:c,()=>G[k]=l+': '+u]}));
@@ -187,14 +217,17 @@ city('Havenstad',-550,0,0xb9ab95,['Duikwinkel',['vin']],['Zeemansgoed',['jas','l
 // Besturing
 const K={},touch=matchMedia('(pointer:coarse)').matches;let joy=null,look=null,jx=0,jy=0,runT=false,jumpH=false,diveH=false,cur=null;
 const jump=()=>{if(P.climb){P.climb=null;P.vy=4}else if(P.ground){P.vy=9;P.ground=false}};
-addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();K[e.code]=1;if(e.repeat)return;if(e.code=='Space'||e.code=='KeyF')attack();if(e.code=='KeyQ')jump();if(e.code=='KeyE'&&cur&&cur.fn)cur.fn();if(e.code=='KeyM')paused?close():bigMap();if(e.code=='KeyB')buildMenu();if(e.code=='KeyI')bag();if(e.code=='Escape')close()});
+addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();K[e.code]=1;if(e.repeat)return;if(e.code=='Space'||e.code=='KeyF')attack();if(e.code=='KeyQ')jump();if(e.code=='KeyE'&&cur&&cur.fn)cur.fn();if(e.code=='KeyM')paused?close():bigMap();if(e.code=='KeyB')buildMenu();if(e.code=='KeyI')bag();if(!paused&&/^Digit[123]$/.test(e.code)){const i=tas[e.code[5]-1];if(i!=null){P.wpn=i;say(W[i][0])}}if(e.code=='Escape')close()});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0;jumpH=diveH=runT=false});
 const cv=ren.domElement;
-cv.onpointerdown=e=>{if(document.pointerLockElement==cv){attack();return}try{cv.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType=='touch'&&e.clientX<innerWidth/2&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};Object.assign($('joy').style,{display:'block',left:e.clientX-55+'px',top:e.clientY-55+'px'})}else look={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,t:e.pointerType}};
+cv.onpointerdown=e=>{if(e.pointerType=='mouse'){if(document.pointerLockElement==cv){if(e.button==2)attack();else document.exitPointerLock();return}if(e.button)return;lock()}
+try{cv.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType=='touch'&&e.clientX<innerWidth/2&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};Object.assign($('joy').style,{display:'block',left:e.clientX-55+'px',top:e.clientY-55+'px'})}else look={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,t:e.pointerType}};
 cv.onpointermove=e=>{if(joy&&e.pointerId==joy.id){let dx=(e.clientX-joy.x)/50,dy=(e.clientY-joy.y)/50,l=max(1,hypot(dx,dy));jx=dx/l;jy=dy/l;$('joy').firstChild.style.transform=`translate(${jx*35}px,${jy*35}px)`}else if(look&&e.pointerId==look.id){const dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;look.d+=abs(dx)+abs(dy);turn(dx,dy)}};
 let pitch=.35;function turn(dx,dy){P.yaw-=dx*.006;pitch=max(-.2,min(1.2,pitch+dy*.004))}
-cv.onpointerup=cv.onpointercancel=e=>{if(joy&&e.pointerId==joy.id){joy=null;jx=jy=0;$('joy').style.display='none';$('joy').firstChild.style.transform=''}else if(look&&e.pointerId==look.id){if(look.d<6&&look.t=='mouse')attack();look=null}};
-cv.ondblclick=()=>{try{const p=cv.requestPointerLock();p&&p.catch(()=>{})}catch(e){}};
+cv.onpointerup=cv.onpointercancel=e=>{if(joy&&e.pointerId==joy.id){joy=null;jx=jy=0;$('joy').style.display='none';$('joy').firstChild.style.transform=''}else if(look&&e.pointerId==look.id){look=null}};
+function lock(){try{const p=cv.requestPointerLock();p&&p.catch(()=>{})}catch(e){}}
+cv.oncontextmenu=e=>e.preventDefault();
+$('fs').onclick=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)return(d.exitFullscreen||d.webkitExitFullscreen).call(d);const f=el.requestFullscreen||el.webkitRequestFullscreen;if(!f)return say('Volledig scherm werkt niet op dit apparaat');f.call(el);if(!touch)lock()};
 addEventListener('mousemove',e=>{if(document.pointerLockElement==cv)turn(e.movementX,e.movementY)});
 function press(id,dn,up){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);dn()};b.onpointerup=b.onpointercancel=()=>up&&up()}
 press('atk',attack);press('jmp',()=>{jumpH=true;jump()},()=>jumpH=false);press('run',()=>runT=!runT);
@@ -226,22 +259,23 @@ if(!P.ground){legL.rotation.x=-.5;legR.rotation.x=.3;armL.rotation.z=-1;armR.rot
 if(gliding){armL.rotation.z=-2.6;armR.rotation.z=2.6}
 if(swim||P.climb){const s=sin(phase*.6);armL.rotation.set(-2.5+s,0,0);armR.rotation.set(-2.5-s,0,0);legL.rotation.x=s*.5;legR.rotation.x=-s*.5}
 P.land=max(0,P.land-dt);P.atk=max(0,P.atk-dt);P.inv-=dt;if(P.atk>0)armR.rotation.x=-2+(.4-P.atk)*5;
-body.scale.y=1-P.land;body.position.y=walking?abs(sin(phase))*.08:0;body.rotation.x=swim?1:sprint&&walking?.2:0;wing.visible=!!gliding;spear.scale.y=P.wpn==2?14:.08;
+body.scale.y=1-P.land;body.position.y=walking?abs(sin(phase))*.08:0;body.rotation.x=swim?1:sprint&&walking?.2:0;wing.visible=!!gliding;spear.scale.y=isBow(P.wpn)?14:P.wpn==5?5:.08;spear.scale.x=P.wpn==1||P.wpn==4?.2:.08;spear.material=mat([0xd9c08a,0xcfd6dd,0x8b5a2b,0xffd23f,0x9fe8ff,0x8a8f98,0x6fdc8c][P.wpn]);
 hero.position.set(P.x,P.y,P.z);hero.rotation.y=P.face;
-slash.visible=P.atk>.15&&P.wpn!=2;slash.position.set(P.x,P.y+1.2,P.z);slash.rotation.z=P.face-PI-.5+(.4-P.atk)*4;
+slash.visible=P.atk>.15&&!isBow(P.wpn);slash.position.set(P.x,P.y+1.2,P.z);slash.rotation.z=P.face-PI-.5+(.4-P.atk)*4;
 // monsters
-for(const m of mons){if(m.dead){m.dead-=dt;if(m.dead<=0){m.dead=0;m.hp=5;m.x=m.hx;m.z=m.hz;m.g.visible=true}continue}
+for(const m of mons){const t=MT[m.t],sz=t[5];if(m.dead){m.dead-=dt;if(m.dead<=0){m.dead=0;m.hp=t[1];m.x=m.hx;m.z=m.hz;m.g.visible=true}continue}
 const d=hypot(P.x-m.x,P.z-m.z),chase=d<18&&H(P.x,P.z)>-.5;let tx=chase?P.x:m.hx+cos(wind.value*.4+m.hx)*9,tz=chase?P.z:m.hz+sin(wind.value*.4+m.hx)*9;
-const a=Math.atan2(tx-m.x,tz-m.z),v=d<1.8?0:chase?4.5:2,nx=m.x+(sin(a)*v+m.kx)*dt,nz=m.z+(cos(a)*v+m.kz)*dt;const gy=H(m.x,m.z);
+const a=Math.atan2(tx-m.x,tz-m.z),v=d<1+sz*.8?0:chase?t[3]:t[3]*.4,nx=m.x+(sin(a)*v+m.kx)*dt,nz=m.z+(cos(a)*v+m.kz)*dt;const gy=H(m.x,m.z);
 if(H(nx,nz)>-.3&&!blocked(nx,nz,gy)){m.x=nx;m.z=nz}m.kx*=.88;m.kz*=.88;m.cd-=dt;
-if(d<2.2&&abs(P.y-gy)<2&&m.cd<=0){m.cd=1.3;if(P.inv<=0){P.hp-=12;P.inv=.6;say('Au!')}}
-m.flash-=dt;m.m.color.setHex(m.flash>0?0xff2222:0x6d3f78);m.g.position.set(m.x,H(m.x,m.z),m.z);m.g.rotation.y=a}
-for(let i=arrows.length;i--;){const r=arrows[i];r.a.position.x+=r.vx*dt;r.a.position.z+=r.vz*dt;r.t-=dt;const m=mons.find(m=>!m.dead&&hypot(m.x-r.a.position.x,m.z-r.a.position.z)<1.5);if(m)hit(m,W[2][1]+lvl[2]);if(m||r.t<0){scene.remove(r.a);arrows.splice(i,1)}}
-for(let i=loot.length;i--;){const l=loot[i];l.c.rotation.y+=dt*3;if(hypot(l.x-P.x,l.z-P.z)<2){P.coins+=15;erts++;say('+15 munten, +1 erts');scene.remove(l.c);loot.splice(i,1)}}
+if(d<1.3+sz&&abs(P.y-gy)<2&&m.cd<=0){m.cd=1.3;if(P.inv<=0){P.hp-=t[2];P.inv=.8;say(t[0]+' raakt je: -'+t[2]+' HP')}}
+m.flash-=dt;m.m.color.setHex(m.flash>0?0xff2222:t[4]);m.bar.scale.x=1.2*max(0,m.hp/t[1]);m.g.position.set(m.x,H(m.x,m.z),m.z);m.g.rotation.y=a}
+for(let i=arrows.length;i--;){const r=arrows[i];r.a.position.x+=r.vx*dt;r.a.position.z+=r.vz*dt;r.t-=dt;const m=mons.find(m=>!m.dead&&hypot(m.x-r.a.position.x,m.z-r.a.position.z)<.7+MT[m.t][5]);if(m)hit(m,r.d);if(m||r.t<0){scene.remove(r.a);arrows.splice(i,1)}}
+for(let i=loot.length;i--;){const l=loot[i];l.c.rotation.y+=dt*3;if(hypot(l.x-P.x,l.z-P.z)<2){P.coins+=l.n;erts++;say('+'+l.n+' munten, +1 erts');scene.remove(l.c);loot.splice(i,1)}}
 for(const d of doors)d.piv.rotation.y+=((d.open?-1.7:0)-d.piv.rotation.y)*min(1,dt*8);
 for(const f of fires){f.f.scale.y=1+sin(wind.value*12)*.2;if(hypot(f.x-P.x,f.z-P.z)<4)P.hp=min(P.max,P.hp+5*dt)}
 if(P.hp<=0){P.hp=P.max;P.x=0;P.z=18;P.y=4.2;P.climb=null;P.coins=P.coins/2|0;say('Je werd wakker in Zonnehave')}
 reveal(P.x,P.z,2);for(const p of places)if(!found.has(p[0])&&hypot(p[1]-P.x,p[2]-P.z)<30){found.add(p[0]);say('Ontdekt: '+p[0]);gain(25)}
+if(Q&&QS[Q.i][2]<0&&hypot(QS[Q.i][4]-P.x,QS[Q.i][5]-P.z)<15)finish();
 // contextknop
 cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
 if(!cur){const n=npcs.find(n=>hypot(n.x-P.x,n.z-P.z)<2.8);if(n)cur={label:'PRATEN',fn:()=>say(n.name+': '+n.line)}}
@@ -256,24 +290,25 @@ const hx=P.x,hy=P.y+2,hz=P.z,dx=sin(P.yaw)*cos(pitch),dy=sin(pitch),dz=cos(P.yaw
 while(dist<9){const x=hx+dx*(dist+.3),yy=hy+dy*(dist+.3),z=hz+dz*(dist+.3);if(yy<H(x,z)+.3||cols.some(b=>!b.off&&x>b.x0&&x<b.x1&&yy>b.y0&&yy<b.y1&&z>b.z0&&z<b.z1))break;dist+=.3}
 cam.position.set(hx+dx*dist,hy+dy*dist,hz+dz*dist);cam.lookAt(hx,hy,hz);
 if(frame++%6==0){drawMap($('mini').getContext('2d'),120);const u=time*24;
-$('hud').innerHTML=`<div class="bar"><i style="width:${P.hp/P.max*100}%"></i></div>HP ${P.hp|0}/${P.max}<br>${P.o2<100?'O2 '+(P.o2|0)+'%<br>':''}${P.coins} munten, ${P.wood} hout<br>Level ${level()}${level()<5?' · '+xp%100+'/100 XP':' (max)'}<br>${W[P.wpn][0]}<br>${String(u|0).padStart(2,'0')}:00${!touch&&cur?'<br><b>'+(cur.label=='DUIK'?'C: DUIK':'E: '+cur.label)+'</b>':''}`}}
+$('hud').innerHTML=`<div class="bar"><i style="width:${P.hp/P.max*100}%"></i></div>HP ${P.hp|0}/${P.max}<br>${P.o2<100?'O2 '+(P.o2|0)+'%<br>':''}${P.coins} munten, ${P.wood} hout<br>Level ${level()}${level()<20?' · '+xp%100+'/100 XP':' (max)'}<br>${W[P.wpn][0]}<br>${Q?'<b>'+QS[Q.i][1]+'</b><br>'+(Q.left?'nog '+Q.left+', ':'')+(hypot(QS[Q.i][4]-P.x,QS[Q.i][5]-P.z)|0)+' m<br>':''}${String(u|0).padStart(2,'0')}:00${!touch&&cur?'<br><b>'+(cur.label=='DUIK'?'C: DUIK':'E: '+cur.label)+'</b>':''}`}}
 // Levels, opslaan en menu
-function level(){return min(5,1+(xp/100|0))}
-function gain(n){const a=level();xp+=n;if(level()>a){P.max+=10;P.hp=P.max;say('Level '+level()+'! Nieuw land ontgrendeld: '+lands[level()-2][0]);save()}}
+function level(){return min(20,1+(xp/100|0))}
+function gain(n){const a=level();xp+=n;if(level()>a){P.max+=10;P.hp=P.max;say('Level '+level()+'!'+(lands[level()-2]?' Nieuw land: '+lands[level()-2][0]:''));save()}}
 var lands=[['de jungle (zuiden)',(x,z)=>z>340],['de woestijn (oosten)',(x,z)=>x>340],['het ijsland (noorden)',(x,z)=>z<-340],['de grote oceaan (westen)',(x,z)=>x<-340]];
 function canGo(x,z){const i=lands.findIndex((l,i)=>i+2>level()&&l[1](x,z));if(i<0)return true;if(Date.now()-warned>3000){warned=Date.now();say('Op slot: '+lands[i][0]+' opent bij level '+(i+2))}return false}
-function save(){if(!ready||noSave)return false;try{localStorage.setItem('copperfall',JSON.stringify({P:{...P,climb:null},time,owned,lvl,G,erts,drank,kills,xp,built,opened:[...opened],fog:[...fog],found:[...found],tw:TW.map(t=>t.on),tp:tps.filter(t=>t.on).map(t=>t.name)}));return true}catch(e){return false}}
+function save(){if(!ready||noSave)return false;try{localStorage.setItem('copperfall',JSON.stringify({P:{...P,climb:null},time,owned,tas,done,Q,lvl,G,erts,drank,kills,xp,built,opened:[...opened],fog:[...fog],found:[...found],tw:TW.map(t=>t.on),tp:tps.filter(t=>t.on).map(t=>t.name)}));return true}catch(e){return false}}
 function restore(){let d;try{d=JSON.parse(localStorage.getItem('copperfall'))}catch(e){}if(!d)return false;
 for(const b of d.built){[P.x,P.y,P.z,P.yaw]=b.slice(3);builds[b[0]][2](b[1],b[2]);built.push(b)}
 Object.assign(P,d.P);time=d.time;owned.splice(0,owned.length,...d.owned);d.lvl.forEach((v,i)=>lvl[i]=v);Object.assign(G,d.G);({erts,drank,kills,xp}=d);
+tas.splice(0,tas.length,...(d.tas||d.owned.slice(0,3)));if(!tas.includes(P.wpn))P.wpn=tas[0];done.push(...(d.done||[]));if(d.Q)startQ(d.Q.i,d.Q.left);
 d.opened.forEach(a=>opened.add(a));d.fog.forEach(a=>fog.add(a));d.found.forEach(a=>found.add(a));
 TW.forEach((t,i)=>{if(d.tw[i]){t.on=true;t.orb.material=new T.MeshBasicMaterial({color:0x6ff5ff})}});tps.forEach(t=>{if(d.tp.includes(t.name))t.on=true});return true}
-function intro(){panel('<h2>Welkom in Copperfall</h2><p>Een openwereld-avontuur. Je begint in het dorp Zonnehave. Verken de vallei, beklim uitkijktorens, versla monsters, handel in winkels en bouw je eigen huis.</p><h3>Doel</h3><p>Verdien XP met monsters, torens en ontdekkingen. Elk level opent een nieuw land: 2 jungle, 3 woestijn, 4 ijsland, 5 oceaan.</p><h3>Toetsenbord en muis</h3><p>WASD of pijlen: lopen. Shift: rennen. Q: springen, ingedrukt houden om te zweven. Spatie, F of klik: aanvallen. E: actie. C: duiken. B: bouwen. I: tas. M: kaart. Slepen: rondkijken. Dubbelklik: muis vastzetten (Esc is los).</p><h3>Tablet en mobiel</h3><p>Links op het scherm: joystick. Rechts slepen: rondkijken. De gele knop doet wat op dat moment kan.</p>');$('x').textContent='Start avontuur'}
+function intro(){panel('<h2>Welkom in Copperfall</h2><p>Een openwereld-avontuur. Je begint in het dorp Zonnehave. Verken de vallei, beklim uitkijktorens, versla monsters, handel in winkels en bouw je eigen huis.</p><h3>Doel</h3><p>Haal missies bij de bruine missieborden en verdien XP met monsters, torens en ontdekkingen. Je tas heeft 3 wapenplekken; de rest ligt in de blauwe opslagkisten. Elk level opent een nieuw land: 2 jungle, 3 woestijn, 4 ijsland, 5 oceaan.</p><h3>Toetsenbord en muis</h3><p>WASD of pijlen: lopen. Shift: rennen. Q: springen, ingedrukt houden om te zweven. Spatie, F of rechtermuisknop: aanvallen. E: actie. C: duiken. B: bouwen. I: tas. 1, 2, 3: wapen wisselen. M: kaart. Klik in de wereld: muis bestuurt de camera. Klik nog een keer (of Esc): muis weer vrij voor de knoppen.</p><h3>Tablet en mobiel</h3><p>Links op het scherm: joystick. Rechts slepen: rondkijken. De gele knop doet wat op dat moment kan.</p>');$('x').textContent='Start avontuur'}
 function menu(){list('Copperfall, level '+level(),[['Verder spelen',close],['Spel opslaan',()=>{const ok=save();close();say(ok?'Spel opgeslagen':'Opslaan lukt niet in deze browser')}],['Laatst opgeslagen spel laden',()=>{noSave=true;location.reload()}],['Nieuw spel',()=>list('Echt opnieuw beginnen? Je opgeslagen spel wordt gewist.',[['Ja, nieuw spel',()=>{noSave=true;try{localStorage.removeItem('copperfall')}catch(e){}location.reload()}],['Nee, terug',menu]])],['Uitleg en besturing',intro]])}
 $('menu').onclick=menu;
 const had=restore();update(0);ready=true;if(!had)intro();
 setInterval(save,30000);addEventListener('pagehide',save);
-say(touch?'Welkom in Zonnehave. Links lopen, rechts slepen om te kijken.':'WASD lopen, Shift rennen, Q springen/zweven, E actie, F aanval, slepen = camera');
+say(touch?'Welkom in Zonnehave. Links lopen, rechts slepen om te kijken.':'WASD lopen, Shift rennen, Q springen/zweven, E actie, F aanval, klik = muiscamera');
 let last=performance.now();
 ren.setAnimationLoop(now=>{const dt=min(.05,(now-last)/1000);last=now;try{if(!paused)update(max(0,dt));ren.render(scene,cam)}catch(e){ren.setAnimationLoop(null);fail('Spel gestopt: '+e.message)}});
 }
