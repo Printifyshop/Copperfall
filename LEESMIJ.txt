@@ -1,0 +1,5 @@
+Copperfall
+
+Pak de zip eerst uit en open copperfall.html in je browser.
+Lokale server: start in deze map "python -m http.server 8000" en ga naar http://localhost:8000/copperfall.html
+Houd three.min.js in dezelfde map, dan werkt het ook zonder internet.
