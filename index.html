@@ -20,10 +20,13 @@ button{font:bold 12px Verdana;color:var(--ink);background:var(--panel);border:2p
 #panel button{display:block;margin:6px 0;width:100%;text-align:left}#panel canvas{width:min(100%,70vh);margin:auto}
 #menu{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px))}
 #fs{position:fixed;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top,0px))}
+#panel .tabs button{display:inline-block;width:auto;margin:0 4px 6px 0}#panel .tabs .on{background:var(--gold);color:#14262b}
+.pb{height:10px;background:#0008;border:1px solid var(--ink);margin:2px 0 8px}.pb i{display:block;height:100%;background:var(--gold)}
+#btns .gad{font-size:10px;border-style:dashed}#btns .gad.aan{background:#3d6f8f}#g0,#g1,#g2{grid-row:4}#g0{grid-column:3}#g1{grid-column:2}#g2{grid-column:1}
 #err{position:fixed;left:0;right:0;bottom:0;background:#8b1e1e;padding:8px;display:none;z-index:9;white-space:pre-wrap}
 </style></head><body>
 <div id="hud"></div><canvas id="mini" width="120" height="120"></canvas><div id="msg"></div><div id="joy"><i></i></div>
-<div id="btns"><button id="atk">AANVAL</button><button id="jmp">SPRING / ZWEEF</button><button id="ctx">ACTIE</button><button id="run">REN</button><button id="bld">BOUW</button><button id="bag">TAS</button><button id="mis">MISSIES</button><button id="map">KAART</button></div>
+<div id="btns"><button id="atk">AANVAL</button><button id="jmp">SPRING / ZWEEF</button><button id="ctx">ACTIE</button><button id="run">REN</button><button id="bld">BOUW</button><button id="bag">TAS</button><button id="mis">MISSIES</button><button id="map">KAART</button><button id="g0" class="gad"></button><button id="g1" class="gad"></button><button id="g2" class="gad"></button></div>
 <div id="panel"></div><button id="menu" aria-label="Menu">☰ MENU</button><button id="fs">⛶ VOLLEDIG SCHERM</button><div id="err"></div>
 <script>
 function fail(m){const e=document.getElementById('err');e.style.display='block';e.textContent+=m+'\n'}
@@ -139,9 +142,7 @@ function close(){$('panel').style.display='none';paused=false}
 function list(title,items){panel('<h3>'+title+'</h3>');items.forEach(([l,fn])=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('panel').insertBefore(b,$('x'))})}
 function shop(n,items){list(n+', '+P.coins+' munten',items.map(([l,c,fn])=>[l,()=>{if(P.coins<c)return say('Niet genoeg munten');P.coins-=c;close();say('Gelukt');fn()}]))}
 function buildMenu(){list('Bouwen, '+P.wood+' hout (sla bomen voor meer)',builds.map(([n,c,fn])=>[n+' ('+c+' hout)',()=>{if(P.wood<c)return say('Niet genoeg hout');const x=P.x-sin(P.yaw)*4,z=P.z-cos(P.yaw)*4;if(n!='Brug'&&H(x,z)<.5)return say('Niet in het water');P.wood-=c;built.push([builds.findIndex(b=>b[0]==n),x,z,P.x,P.y,P.z,P.yaw]);fn(x,z);close()}]))}
-function bag(){list('Tas ('+tas.length+'/3 wapens)',tas.map((i,n)=>[(n+1)+'. '+W[i][0]+', schade '+(W[i][1]+lvl[i])+(i==P.wpn?' (in hand)':''),()=>{P.wpn=i;close()}]));
-btn('Levensdrank '+drank+'/5: drinken',()=>{if(!drank)return;drank--;P.hp=P.max;close()});
-const p=document.createElement('p');p.innerHTML=`Munten ${P.coins}, hout ${P.wood}, erts ${erts}<br>Missie: ${Q?quest()[1]:'geen (praat met mensen of kijk op een missiebord)'}<br>Missies gehaald: ${done.length}/${QS.length}<br>Spullen: ${Object.values(G).join(', ')||'geen'}<br>Ontdekt: ${[...found].join(', ')||'nog niets'}`;$('panel').insertBefore(p,$('x'))}
+function bag(){ov('inv')}
 function store(){list('Opslag. In je tas: '+tas.length+'/3',owned.map(i=>[(tas.includes(i)?'In tas: ':'In opslag: ')+W[i][0],()=>{const n=tas.indexOf(i);if(n>=0){if(tas.length<2)return say('Houd minstens 1 wapen bij je');tas.splice(n,1);if(P.wpn==i)P.wpn=tas[0]}else{if(tas.length>=3)return say('Tas vol: leg eerst iets in de opslag');tas.push(i)}store()}]))}
 
 // Kaart en mist
@@ -150,10 +151,10 @@ const base=document.createElement('canvas');base.width=base.height=400;{const g=
 function drawMap(g,s,full){g.save();g.fillStyle='#222';g.fillRect(0,0,s,s);const k=full?s/1600:s/160;g.translate(s/2,s/2);g.scale(k,k);if(!full)g.translate(-P.x,-P.z);g.drawImage(base,-800,-800,1600,1600);
 g.fillStyle='#c9d2d8';for(let i=0;i<80;i++)for(let j=0;j<80;j++)if(!fog.has(i+','+j))g.fillRect(i*20-800,j*20-800,20.5,20.5);
 const dot=(x,z,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r/k,0,7);g.fill()};TW.forEach(t=>dot(t.x,t.z,t.on?'#08f':'#555'));
-g.fillStyle='#000';g.font=(11/k)+'px Verdana';places.forEach(p=>found.has(p[0])&&g.fillText(p[0],p[1],p[2]));if(Q){const q=quest();let x=q[4],z=q[5];if(!full){const d=hypot(x-P.x,z-P.z);if(d>68){x=P.x+(x-P.x)*68/d;z=P.z+(z-P.z)*68/d}}dot(x,z,'#fff',full?8:7);dot(x,z,'#f0f',full?6:5)}dot(P.x,P.z,'#e22',5);g.restore()}
+g.fillStyle='#000';g.font=(11/k)+'px Verdana';places.forEach(p=>found.has(p[0])&&g.fillText(p[0],p[1],p[2]));if(Q){let{x,z}=target();if(!full){const d=hypot(x-P.x,z-P.z);if(d>68){x=P.x+(x-P.x)*68/d;z=P.z+(z-P.z)*68/d}}dot(x,z,'#fff',full?8:7);dot(x,z,'#f0f',full?6:5)}dot(P.x,P.z,'#e22',5);g.restore()}
 function btn(l,fn){const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('panel').insertBefore(b,$('x'))}
 function warp(t){if(!canGo(t.x,t.z))return close();P.x=t.x;P.z=t.z+3;P.y=H(P.x,P.z)+.3;P.vy=0;P.climb=null;close();say('Geteleporteerd naar '+t.name)}
-function bigMap(){panel('<canvas width="600" height="600" id="bm"></canvas>');drawMap($('bm').getContext('2d'),600,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}
+function bigMap(){ov('map')}
 
 // Personage
 const hero=new T.Group();scene.add(hero);const body=new T.Group();hero.add(body);
@@ -216,27 +217,49 @@ const it=pick(['mijn rugzak','een verloren sleutel','een kist gereedschap','mijn
 const offers={};
 // eerst de eigen opdrachten van deze persoon, daarna losse klusjes
 function offer(id,name,reg,back){const i=QS.findIndex((q,i)=>q[10]===id&&!done.includes(i));
-if(Q&&(i>=0?Q.i===i:Q.d&&Q.d[10]===name))return list(name+': Je bent al bezig met mijn opdracht. Volg de roze lichtstraal.',[['Ga ik doen',close],['Terug',back]]);
+if(Q&&(i>=0?Q.i===i:Q.d&&gid(Q.d)===id))return list(name+': Je bent al bezig met mijn opdracht. Volg de roze lichtstraal.',[['Ga ik doen',close],['Terug',back]]);
 if(level()<REG[reg].l)return list(name+': Kom terug als je level '+REG[reg].l+' bent.',[['Terug',back]]);
 const own=i>=0&&level()>=QS[i][8];
 if(id==='meester'&&!own)return list(name+': '+(i>=0?'Voor mijn volgende opdracht moet je level '+QS[i][8]+' zijn.':'Ik heb nu niets meer voor je.'),[['Terug',back]]);
-const q=own?QS[i]:(offers[id]=offers[id]||chore(name,reg));
+const q=own?QS[i]:(offers[id]=offers[id]||[...chore(name,reg),id]);
 list(name+': '+q[11]+' ('+q[6]+' XP, '+q[7]+' munten)',[[Q?'Aannemen (stopt je huidige missie)':'Aannemen',()=>{if(own)startQ(i);else{startQ(-1,undefined,undefined,q);delete offers[id]}close();say('Opdracht aangenomen: volg de roze lichtstraal');save()}],['Niet nu',close]])}
 const beam=new T.Mesh(new T.CylinderGeometry(.6,.6,60,8,1,true),new T.MeshBasicMaterial({color:0xff55ff,transparent:true,opacity:.35,side:2,fog:false}));beam.visible=false;scene.add(beam);
 function clearQ(){mons.filter(m=>m.quest).forEach(m=>{scene.remove(m.g);mons.splice(mons.indexOf(m),1)});Q=null;beam.visible=false}
-function startQ(i,left,w,d){clearQ();const q=d||QS[i];Q={i,w,d,left:left??(w?1:q[3])};for(let n=0;n<Q.left;n++){let x,z,k=0;do{x=q[4]+(R()-.5)*12;z=q[5]+(R()-.5)*12}while(H(x,z)<0&&++k<20);spawn(w?q[9]:q[2],x,z,true)}beam.position.set(q[4],H(q[4],q[5])+30,q[5]);beam.visible=true}
-function finish(){const q=quest();if(q[9]!=null&&!Q.w){startQ(Q.i,1,1);return say('De wachters zijn verslagen. De baas verschijnt: '+MT[q[9]][0]+'!')}const again=!Q.d&&done.includes(Q.i),x=again?q[6]/2|0:q[6];if(!again&&!Q.d)done.push(Q.i);P.coins+=q[7];clearQ();say('Missie gehaald! +'+x+' XP, +'+q[7]+' munten');gain(x);save()}
-function missions(c){list((c==null?'Alle missies':'Missies in '+CN[c])+', jij bent level '+level(),QS.map((q,i)=>[q,i]).filter(a=>!a[0][10]&&(c==null||a[0][0]==c)).sort((a,b)=>a[0][8]-b[0][8]).map(([q,i])=>[(Q&&Q.i==i?'▶ Bezig: ':done.includes(i)?'✓ ':level()<q[8]?'🔒 ':'')+q[1]+' '+'★'.repeat(q[6]<100?1:q[6]<200?2:3)+' ('+CN[q[0]]+', level '+q[8]+')'+(q[3]?', versla '+q[3]+'x '+MT[q[2]][0]:', bezorgen')+(q[9]!=null?' + de baas':'')+': '+(done.includes(i)?q[6]/2|0:q[6])+' XP, '+q[7]+' munten',()=>{if(level()<q[8])return say('Je hebt level '+q[8]+' nodig');if(Q&&Q.i==i)return close();startQ(i);close();say('Missie gestart: volg de roze lichtstraal')}]));if(Q&&(Q.d||QS[Q.i][10]))btn('▶ Bezig: '+quest()[1],close);if(Q)btn('Huidige missie stoppen',()=>{clearQ();close()})}
+function startQ(i,left,w,d,ret){clearQ();const q=d||QS[i];Q={i,w,d,ret,left:left??(w?1:q[3])};for(let n=0;n<Q.left;n++){let x,z,k=0;do{x=q[4]+(R()-.5)*12;z=q[5]+(R()-.5)*12}while(H(x,z)<0&&++k<20);spawn(w?q[9]:q[2],x,z,true)}beam.position.set(q[4],H(q[4],q[5])+30,q[5]);beam.visible=true}
+// wie heeft de missie gegeven: bord, meester, werker of dorpeling
+const gid=q=>q[10]?q[12]||q[10]:'bord'+q[0];
+const regOf=(x,z)=>max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(x-c[0],z-c[1])<90));
+function giver(q){const id=gid(q);
+if(id==='meester')return{x:1,z:13,n:'de oude meester'};
+if(id.startsWith('bord')){const c=+id.slice(4),b=[[-7,-1],[-9,550],[541,0],[-9,-550],[-559,0]][c];return{x:b[0],z:b[1],n:'het missiebord in '+CN[c]}}
+if(id[0]==='w'){const w=workers.find(w=>'w:'+w.name===id);return{x:w.x,z:w.z,n:w.name}}
+const n=npcs.find(n=>nid(n)===id);return n?{x:n.x,z:n.z,n:n.name}:{x:0,z:13,n:'de opdrachtgever'}}
+const nid=n=>{const r=regOf(n.hx,n.hz);return'n:'+n.name+(r?'@'+r:'')};
+const target=()=>{const q=quest();if(Q.ret)return giver(q);return{x:q[4],z:q[5]}};
+// doel gehaald: eerst terug naar de opdrachtgever (pakketjes van het bord lever je direct af)
+function finish(){const q=quest();if(q[9]!=null&&!Q.w){startQ(Q.i,1,1);return say('De wachters zijn verslagen. De baas verschijnt: '+MT[q[9]][0]+'!')}
+if(q[2]<0&&!q[10])return complete();
+Q.ret=1;const g=giver(q);panel('<h2>Doel bereikt!</h2><p>'+q[1]+'</p><p>Ga nu terug naar <b>'+g.n+'</b> om te vertellen dat het gelukt is. Volg de lichtstraal en de roze stip.</p>');$('x').textContent='Op weg!';save()}
+function handIn(id){if(!Q||!Q.ret||gid(quest())!==id)return false;complete();return true}
+function nextQuest(q){const ok=(a,i)=>!done.includes(i)&&level()>=a[8];
+let i=q[10]?QS.findIndex((a,i)=>a[10]===gid(q)&&ok(a,i)):-1;
+if(i<0){const l=QS.map((a,i)=>[a,i]).filter(([a,i])=>ok(a,i)&&(!a[10]||a[10]==='meester')).sort((x,y)=>(y[0][0]==q[0])-(x[0][0]==q[0])||x[0][8]-y[0][8]);i=l.length?l[0][1]:-1}return i}
+function complete(){const q=quest(),again=!Q.d&&done.includes(Q.i),x=again?q[6]/2|0:q[6],was=level(),who=Q.ret?giver(q).n:null;
+if(!again&&!Q.d)done.push(Q.i);if(Q.d)S.chores++;S.log.push(q[1]);if(S.log.length>40)S.log.shift();P.coins+=q[7];clearQ();gain(x);
+const i=nextQuest(q),n=i>=0?QS[i]:null;
+panel('<h2>★ Missie voltooid ★</h2><p><b>'+q[1]+'</b></p>'+(who?'<p>'+who+': "Geweldig, dank je wel!"</p>':'')+'<p>Je krijgt:<br>+'+x+' XP<br>+'+q[7]+' munten</p>'+(level()>was?'<p><b>Level omhoog: '+level()+'!</b></p>':'')+(n?'<p>Volgende missie:<br><b>'+n[1]+'</b> ('+CN[n[0]]+', '+n[6]+' XP)'+(n[11]?'<br>'+n[11]:'')+'</p>':'<p>Praat met mensen voor een nieuwe klus.</p>'));
+$('x').textContent='Verder';if(n)btn('Volgende missie aannemen',()=>{startQ(i);close();say('Missie gestart: volg de roze lichtstraal');save()});save()}
+function missions(c){if(c!=null&&handIn('bord'+c))return;list((c==null?'Alle missies':'Missies in '+CN[c])+', jij bent level '+level(),QS.map((q,i)=>[q,i]).filter(a=>!a[0][10]&&(c==null||a[0][0]==c)).sort((a,b)=>a[0][8]-b[0][8]).map(([q,i])=>[(Q&&Q.i==i?'▶ Bezig: ':done.includes(i)?'✓ ':level()<q[8]?'🔒 ':'')+q[1]+' '+'★'.repeat(q[6]<100?1:q[6]<200?2:3)+' ('+CN[q[0]]+', level '+q[8]+')'+(q[3]?', versla '+q[3]+'x '+MT[q[2]][0]:', bezorgen')+(q[9]!=null?' + de baas':'')+': '+(done.includes(i)?q[6]/2|0:q[6])+' XP, '+q[7]+' munten',()=>{if(level()<q[8])return say('Je hebt level '+q[8]+' nodig');if(Q&&Q.i==i)return close();startQ(i);close();say('Missie gestart: volg de roze lichtstraal')}]));if(Q&&(Q.d||QS[Q.i][10]))btn('▶ Bezig: '+quest()[1],close);if(Q)btn('Huidige missie stoppen',()=>{clearQ();close()})}
 $('mis').onclick=()=>missions();
 // Rode Zaal
 {const x=-60,z=-100,c=0x9c2b22;solid(x,8.5,z-10,22,6,1,c);for(const q of[-1,1]){solid(x+q*11,8.5,z,1,6,20,c);solid(x+q*7,8.5,z+10,8,6,1,c)}box(x,6.05,z,20,.1,19,0x5c1812);places.push(['Rode Zaal',x,z])}
 // Praten
 const TIPS=['Schimmen raak je alleen goed met een boog of de Zonnespeer.','Rotsgolems hebben een harde huid. Neem een zwaar wapen mee.','Zonder woestijnmantel is de hitte in het oosten gevaarlijk.','In het ijsland heb je een bontjas nodig.','In de Galmgrot ligt een kist met munten.','De Rode Zaal ten noordwesten van het dorp wordt bewaakt door wolven. En er zit nog iets ergers.','Met erts, hout en munten verbeter je je wapen op de werkbank.','Past een wapen niet in je tas? Kijk in de blauwe opslagkist.'];
-function chat(name,work,tip,id,reg){const again=()=>chat(name,work,tip,id,reg),say2=t=>list(name+': '+t,[['Nog iets vragen',again]]);list(name+': Hé, hallo!',[['Heb je een opdracht voor mij?',()=>offer(id,name,reg,again)],['Hé, hoe gaat het?',()=>say2(['Goed hoor, dank je. En met jou?','Druk, maar ik klaag niet.','Beter nu de monsters wat rustiger zijn.'][R()*3|0])],['Wat ben je aan het doen?',()=>say2(work)],['Weet jij nog iets?',()=>say2(TIPS[tip++%TIPS.length])]])}
+function chat(name,work,tip,id,reg){if(handIn(id))return;const again=()=>chat(name,work,tip,id,reg),say2=t=>list(name+': '+t,[['Nog iets vragen',again]]);list(name+': Hé, hallo!',[['Heb je een opdracht voor mij?',()=>offer(id,name,reg,again)],['Hé, hoe gaat het?',()=>say2(['Goed hoor, dank je. En met jou?','Druk, maar ik klaag niet.','Beter nu de monsters wat rustiger zijn.'][R()*3|0])],['Wat ben je aan het doen?',()=>say2(work)],['Weet jij nog iets?',()=>say2(TIPS[tip++%TIPS.length])]])}
 const workers=[],marks=[];
 // geel uitroepteken boven mensen met een eigen opdracht
 function mark(id,x,y,z){const g=new T.Group(),m=new T.MeshBasicMaterial({color:0xffd23f});for(const[h,s]of[[.35,.5],[-.1,.16]]){const b=new T.Mesh(BG,m);b.scale.set(.16,s,.16);b.position.y=h;g.add(b)}g.position.set(x,y,z);scene.add(g);marks.push({id,g,y})}
-function worker(x,z,name,work,k,tip){const y=H(x,z),g=new T.Group();g.position.set(x,y,z);scene.add(g);box(0,1.1,0,.7,1,.4,k,g);box(0,1.85,0,.45,.45,.45,0xc99572,g);for(const q of[-.18,.18])box(q,.3,0,.22,.65,.25,0x4a3a2c,g);const arm=new T.Group();arm.position.set(.48,1.5,0);g.add(arm);box(0,-.35,0,.22,.7,.22,k,arm);box(0,-.75,.15,.18,.18,.5,0x555b60,arm);box(.7,.5,.7,.8,1,.5,0x555b60,g);workers.push({arm,p:x});const reg=[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(x-c[0],z-c[1])<90);mark('w:'+name,x,y+2.8,z);act(x,y,z,2.2,'PRATEN',()=>chat(name,work,tip,'w:'+name,max(0,reg)))}
+function worker(x,z,name,work,k,tip){const y=H(x,z),g=new T.Group();g.position.set(x,y,z);scene.add(g);box(0,1.1,0,.7,1,.4,k,g);box(0,1.85,0,.45,.45,.45,0xc99572,g);for(const q of[-.18,.18])box(q,.3,0,.22,.65,.25,0x4a3a2c,g);const arm=new T.Group();arm.position.set(.48,1.5,0);g.add(arm);box(0,-.35,0,.22,.7,.22,k,arm);box(0,-.75,.15,.18,.18,.5,0x555b60,arm);box(.7,.5,.7,.8,1,.5,0x555b60,g);workers.push({arm,p:x,name,x,z});const reg=[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(x-c[0],z-c[1])<90);mark('w:'+name,x,y+2.8,z);act(x,y,z,2.2,'PRATEN',()=>chat(name,work,tip,'w:'+name,max(0,reg)))}
 worker(20.3,23,'Smid Daan','Ik smeed een nieuwe zwaardkling. Voorzichtig, heet!',0x5a3a2a,1);
 worker(-16,21,'Herbergierster Fien','Ik maak de tafels schoon. Wil je slapen? Het bed staat klaar.',0x9c4a3c,4);
 worker(-16.5,-7,'Apotheker Noor','Ik meng kruiden voor een drankje.',0x3f7a55,7);
@@ -250,7 +273,8 @@ if(m.hp<=0){m.dead=60;m.g.visible=false;kills++;const c=box(m.x,H(m.x,m.z)+.8,m.
 function attack(){if(P.atk>0||paused||P.climb)return;P.atk=.4;const w=W[P.wpn],fx=sin(P.face),fz=cos(P.face);
 if(isBow(P.wpn)){const a=box(P.x,P.y+1.4,P.z,.1,.1,1,0xfff2b0);a.rotation.y=P.face;arrows.push({a,vx:fx*40,vz:fz*40,t:w[2]/40,d:w[1]+lvl[P.wpn]});return}
 for(const m of [...mons])if(!m.dead&&hypot(m.x-P.x,m.z-P.z)<w[2]+MT[m.t][5]-1&&(m.x-P.x)*fx+(m.z-P.z)*fz>-.5)hit(m,w[1]+lvl[P.wpn]);
-trees.forEach((t,i)=>{if(t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<2.5){P.wood+=2;say('+2 hout');if(!--t.hp){const z=new T.Matrix4().makeScale(0,0,0);tparts.forEach(o=>{o.setMatrixAt(i,z);o.instanceMatrix.needsUpdate=true})}}})}
+trees.forEach((t,i)=>{if(t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<2.5)chop(i,2)})}
+function chop(i,n){const t=trees[i];P.wood+=n;say('+'+n+' hout');if(!--t.hp){const z=new T.Matrix4().makeScale(0,0,0);tparts.forEach(o=>{o.setMatrixAt(i,z);o.instanceMatrix.needsUpdate=true})}}
 let mt;function say(t){$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',2500)}
 
 // Werkbank, teleport en steden
@@ -272,7 +296,7 @@ city('Havenstad',-550,0,0xb9ab95,['Duikwinkel',['vin']],['Zeemansgoed',['jas','l
 // Besturing
 const K={},touch=matchMedia('(pointer:coarse)').matches;let joy=null,look=null,jx=0,jy=0,runT=false,jumpH=false,diveH=false,cur=null;
 const jump=()=>{if(P.climb){P.climb=null;P.vy=4}else if(P.ground){P.vy=9;P.ground=false}};
-addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();K[e.code]=1;if(e.repeat)return;if(e.code=='Space'||e.code=='KeyF')attack();if(e.code=='KeyQ')jump();if(e.code=='KeyE'&&cur&&cur.fn)cur.fn();if(e.code=='KeyM')paused?close():bigMap();if(e.code=='KeyB')buildMenu();if(e.code=='KeyI')bag();if(e.code=='KeyJ')missions();if(!paused&&/^Digit[123]$/.test(e.code)){const i=tas[e.code[5]-1];if(i!=null){P.wpn=i;say(W[i][0])}}if(e.code=='Escape')close()});
+addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();K[e.code]=1;if(e.repeat)return;if(e.code=='Space'||e.code=='KeyF')attack();if(e.code=='KeyQ')jump();if(e.code=='KeyE'&&cur&&cur.fn)cur.fn();if(e.code=='KeyM')paused?close():bigMap();if(e.code=='KeyB')buildMenu();if(e.code=='KeyI')bag();if(e.code=='KeyJ')missions();if(/^Digit[456]$/.test(e.code))useG(e.code[5]-4);if(!paused&&/^Digit[123]$/.test(e.code)){const i=tas[e.code[5]-1];if(i!=null){P.wpn=i;say(W[i][0])}}if(e.code=='Escape')close()});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0;jumpH=diveH=runT=false});
 const cv=ren.domElement;
 cv.onpointerdown=e=>{if(e.pointerType=='mouse'){if(document.pointerLockElement==cv){if(e.button==2)attack();else document.exitPointerLock();return}if(e.button)return;lock()}
@@ -303,7 +327,7 @@ if(!blocked(P.x+vx,P.z,P.y)&&canGo(P.x+vx,P.z))P.x=max(-790,min(790,P.x+vx));if(
 let a=Math.atan2(vx,vz)-P.face;a=Math.atan2(sin(a),cos(a));P.face+=a*min(1,dt*12)}
 const g=floorAt(P.x,P.z,P.y);
 if(swim){P.vy=0;const target=dive?max(g,-6):-1.2;P.y+=(target-P.y)*min(1,dt*3);P.ground=false}
-else{P.vy-=22*dt;gliding=(jumpH||K.KeyQ)&&P.vy<-3&&P.y-g>2;if(gliding)P.vy=G.cape?-1.5:-3;if((jumpH||K.KeyQ)&&S.jet&&!S.jetoff&&S.fuel>0&&!(abs(P.x-230)<10&&P.z<-228&&P.z>-292)){P.vy=S.jet==2?8:5;S.fuel-=dt;P.ground=false;gliding=false}const ny=P.y+P.vy*dt;
+else{P.vy-=22*dt;gliding=(jumpH||K.KeyQ)&&P.vy<-3&&P.y-g>2;if(gliding)P.vy=G.cape?-1.5:-3;if((jumpH||K.KeyQ)&&S.jet&&S.slots.includes('jet')&&S.fuel>0&&!(abs(P.x-230)<10&&P.z<-228&&P.z>-292)){P.vy=S.jet==2?8:5;S.fuel-=dt;P.ground=false;gliding=false}const ny=P.y+P.vy*dt;
 if(ny<=g||(P.ground&&P.vy<=0&&P.y-g<.6)){if(!P.ground&&P.vy<-8)P.land=.25;if(!P.ground&&P.vy<-26)P.hp-=20;P.y=g;P.vy=0;P.ground=true}else{P.y=ny;P.ground=false}}}
 P.o2=max(0,min(100,P.o2+(swim&&P.y<-1.7?(G.vin?-5:-12):40)*dt));const heet=P.x>370&&!G.mantel,koud=P.z<-370&&!G.jas,inStad=flats.slice(0,4).some(f=>hypot(P.x-f[0],P.z-f[1])<80);if((heet||koud)&&!inStad&&P.hp>15){P.hp-=1.5*dt;if(R()<dt/8)say(heet?'Het is te heet: koop een woestijnmantel':'Het is te koud: koop een bontjas')}
 for(const n of npcs){const t=wind.value*.25+n.p,dx=n.hx+cos(t)*5-n.x,dz=n.hz+sin(t*.7)*5-n.z,d=hypot(dx,dz),ny=H(n.x,n.z);if(d>.3&&hypot(n.x-P.x,n.z-P.z)>2.5){const vx=dx/d*1.5*dt,vz=dz/d*1.5*dt;if(!blocked(n.x+vx,n.z+vz,ny)){n.x+=vx;n.z+=vz}n.g.rotation.y=Math.atan2(vx,vz)}n.g.position.set(n.x,ny,n.z)}if(P.o2==0)P.hp-=10*dt;
@@ -331,9 +355,9 @@ for(const d of doors)d.piv.rotation.y+=((d.open?-1.7:0)-d.piv.rotation.y)*min(1,
 for(const f of fires){f.f.scale.y=1+sin(wind.value*12)*.2;if(hypot(f.x-P.x,f.z-P.z)<4)P.hp=min(P.max,P.hp+5*dt)}
 if(P.hp<=0){P.hp=P.max;P.x=0;P.z=18;P.y=4.2;P.climb=null;P.coins=P.coins/2|0;say('Je werd wakker in Zonnehave')}
 reveal(P.x,P.z,2);for(const p of places)if(!found.has(p[0])&&hypot(p[1]-P.x,p[2]-P.z)<30){found.add(p[0]);say('Ontdekt: '+p[0]);gain(25)}
-if(Q&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:15))finish();
+if(Q&&!Q.ret&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:15))finish();
 // contextknop
-story(dt);cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
+gadgetStep(dt);if(Q){const t=target();beam.position.set(t.x,H(t.x,t.z)+30,t.z)}story(dt);cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
 if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,'Ik loop even een rondje door de stad.',max(0,names.indexOf(n.name)),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
 if(!cur&&swim)cur={label:'DUIK'};
 $('ctx').style.visibility=cur?'visible':'hidden';if(cur)$('ctx').textContent=cur.label;
@@ -346,7 +370,7 @@ const hx=P.x,hy=P.y+2,hz=P.z,dx=sin(P.yaw)*cos(pitch),dy=sin(pitch),dz=cos(P.yaw
 while(dist<9){const x=hx+dx*(dist+.3),yy=hy+dy*(dist+.3),z=hz+dz*(dist+.3);if(yy<H(x,z)+.3||cols.some(b=>!b.off&&x>b.x0&&x<b.x1&&yy>b.y0&&yy<b.y1&&z>b.z0&&z<b.z1))break;dist+=.3}
 cam.position.set(hx+dx*dist,hy+dy*dist,hz+dz*dist);cam.lookAt(hx,hy,hz);
 if(frame++%6==0){drawMap($('mini').getContext('2d'),120);const u=time*24;
-$('hud').innerHTML=`<div class="bar"><i style="width:${P.hp/P.max*100}%"></i></div>HP ${P.hp|0}/${P.max}<br>${P.o2<100?'O2 '+(P.o2|0)+'%<br>':''}${P.coins} munten, ${P.wood} hout<br>Level ${level()}${level()<20?' · '+(xp-xpFor(level()))+'/'+(xpFor(level()+1)-xpFor(level()))+' XP':' (max)'}<br>${W[P.wpn][0]}<br>${Q?'<b>'+quest()[1]+'</b><br>'+(Q.left?'nog '+Q.left+', ':'')+(hypot(quest()[4]-P.x,quest()[5]-P.z)|0)+' m<br>':''}${String(u|0).padStart(2,'0')}:00${!touch&&cur?'<br><b>'+(cur.label=='DUIK'?'C: DUIK':'E: '+cur.label)+'</b>':''}`}}
+$('hud').innerHTML=`<div class="bar"><i style="width:${P.hp/P.max*100}%"></i></div>HP ${P.hp|0}/${P.max}<br>${P.o2<100?'O2 '+(P.o2|0)+'%<br>':''}${P.coins} munten, ${P.wood} hout<br>Level ${level()}${level()<20?' · '+(xp-xpFor(level()))+'/'+(xpFor(level()+1)-xpFor(level()))+' XP':' (max)'}<br>${W[P.wpn][0]}<br>${Q?'<b>'+quest()[1]+'</b><br>'+(Q.ret?'terug naar '+target().n+', ':Q.left&&quest()[2]>=0?'nog '+Q.left+', ':'')+(hypot(target().x-P.x,target().z-P.z)|0)+' m<br>':''}${String(u|0).padStart(2,'0')}:00${!touch&&cur?'<br><b>'+(cur.label=='DUIK'?'C: DUIK':'E: '+cur.label)+'</b>':''}`}}
 // Levels, opslaan en menu
 // XP per level loopt op: 200, 300, 400, ...
 const xpFor=l=>(l-1)*200+(l-1)*(l-2)*50;
@@ -355,17 +379,17 @@ function gain(n){const a=level();xp+=n;if(level()>a){P.max+=10*(level()-a);P.hp=
 var lands=[['de jungle (zuiden)',(x,z)=>z>340,4],['de woestijn (oosten)',(x,z)=>x>340,7],['het ijsland (noorden)',(x,z)=>z<-340,10],['de grote oceaan (westen)',(x,z)=>x<-340,13]];
 function canGo(x,z){const i=lands.findIndex(l=>l[2]>level()&&l[1](x,z));if(i<0)return true;if(Date.now()-warned>3000){warned=Date.now();say('Op slot: '+lands[i][0]+' opent bij level '+lands[i][2])}return false}
 function save(){if(!ready||noSave)return false;try{localStorage.setItem('copperfall',JSON.stringify({S,P:{...P,climb:null},time,owned,tas,done,Q,lvl,G,erts,drank,kills,xp,built,opened:[...opened],fog:[...fog],found:[...found],tw:TW.map(t=>t.on),tp:tps.filter(t=>t.on).map(t=>t.name)}));return true}catch(e){return false}}
-function restore(){let d;try{d=JSON.parse(localStorage.getItem('copperfall'))}catch(e){}if(!d)return false;if(d.S){Object.assign(S,d.S);loadStory()}
+function restore(){let d;try{d=JSON.parse(localStorage.getItem('copperfall'))}catch(e){}if(!d)return false;if(d.S){Object.assign(S,d.S);loadStory();for(const k of['bijl','jet'])if(S[k]&&!S.slots.includes(k)){const n=S.slots.indexOf(null);if(n>=0)S.slots[n]=k}}
 for(const b of d.built){[P.x,P.y,P.z,P.yaw]=b.slice(3);builds[b[0]][2](b[1],b[2]);built.push(b)}
 Object.assign(P,d.P);time=d.time;owned.splice(0,owned.length,...d.owned);d.lvl.forEach((v,i)=>lvl[i]=v);Object.assign(G,d.G);({erts,drank,kills,xp}=d);
-tas.splice(0,tas.length,...(d.tas||d.owned.slice(0,3)));if(!tas.includes(P.wpn))P.wpn=tas[0];done.push(...(d.done||[]));if(d.Q)startQ(d.Q.i,d.Q.left,d.Q.w,d.Q.d);
+tas.splice(0,tas.length,...(d.tas||d.owned.slice(0,3)));if(!tas.includes(P.wpn))P.wpn=tas[0];done.push(...(d.done||[]));if(d.Q)startQ(d.Q.i,d.Q.left,d.Q.w,d.Q.d,d.Q.ret);
 d.opened.forEach(a=>opened.add(a));d.fog.forEach(a=>fog.add(a));d.found.forEach(a=>found.add(a));
 TW.forEach((t,i)=>{if(d.tw[i]){t.on=true;t.orb.material=new T.MeshBasicMaterial({color:0x6ff5ff})}});tps.forEach(t=>{if(d.tp.includes(t.name))t.on=true});if(lands.some(l=>l[2]>level()&&l[1](P.x,P.z))){P.x=0;P.z=18;P.y=4.2}return true}
-function intro(){panel('<h2>Welkom in Copperfall</h2><p>Ooit was Copperfall één koninkrijk, tot de Koperen Kroon verdween. Praat met de oude meester op het plein. Je begint in het dorp Zonnehave. Verken de vallei, beklim uitkijktorens, versla monsters, handel in winkels en bouw je eigen huis.</p><h3>Doel</h3><p>Haal missies bij de bruine missieborden en verdien XP met monsters, torens en ontdekkingen. Je tas heeft 3 wapenplekken; de rest ligt in de blauwe opslagkisten. Nieuwe landen openen op level 4 (jungle), 7 (woestijn), 10 (ijsland) en 13 (oceaan).</p><h3>Opdrachten van mensen</h3><p>Praat met de oude meester en andere mensen: zij hebben eigen opdrachten. Een geel uitroepteken betekent dat iemand iets voor je heeft. Volg de roze lichtstraal of de roze stip op de kaart.</p><h3>Toetsenbord en muis</h3><p>WASD of pijlen: lopen. Shift: rennen. Q: springen, ingedrukt houden om te zweven. Spatie, F of rechtermuisknop: aanvallen. E: actie. C: duiken. B: bouwen. I: tas. J: missies. 1, 2, 3: wapen wisselen. M: kaart. Klik in de wereld: muis bestuurt de camera. Klik nog een keer (of Esc): muis weer vrij voor de knoppen.</p><h3>Tablet en mobiel</h3><p>Links op het scherm: joystick. Rechts slepen: rondkijken. De gele knop doet wat op dat moment kan.</p>');$('x').textContent='Start avontuur'}
-function menu(){list('Copperfall, level '+level(),[['Verder spelen',close],['Spel opslaan',()=>{const ok=save();close();say(ok?'Spel opgeslagen':'Opslaan lukt niet in deze browser')}],['Laatst opgeslagen spel laden',()=>{noSave=true;location.reload()}],['Nieuw spel',()=>list('Echt opnieuw beginnen? Je opgeslagen spel wordt gewist.',[['Ja, nieuw spel',()=>{noSave=true;try{localStorage.removeItem('copperfall')}catch(e){}location.reload()}],['Nee, terug',menu]])],['Uitleg en besturing',intro]])}
+function intro(){panel('<h2>Welkom in Copperfall</h2><p>Ooit was Copperfall één koninkrijk, tot de Koperen Kroon verdween. Praat met de oude meester op het plein. Je begint in het dorp Zonnehave. Verken de vallei, beklim uitkijktorens, versla monsters, handel in winkels en bouw je eigen huis.</p><h3>Doel</h3><p>Haal missies bij de bruine missieborden en verdien XP met monsters, torens en ontdekkingen. Je tas heeft 3 wapenplekken; de rest ligt in de blauwe opslagkisten. Nieuwe landen openen op level 4 (jungle), 7 (woestijn), 10 (ijsland) en 13 (oceaan).</p><h3>Opdrachten van mensen</h3><p>Praat met de oude meester en andere mensen: zij hebben eigen opdrachten. Een geel uitroepteken betekent dat iemand iets voor je heeft. Volg de roze lichtstraal of de roze stip op de kaart. Ben je klaar, ga dan terug om het te vertellen en je beloning te halen.</p><h3>Toetsenbord en muis</h3><p>WASD of pijlen: lopen. Shift: rennen. Q: springen, ingedrukt houden om te zweven. Spatie, F of rechtermuisknop: aanvallen. E: actie. C: duiken. B: bouwen. I: tas. J: missies. 1, 2, 3: wapen wisselen. 4, 5, 6: gadgets gebruiken (schep en lantaarn heb je al, meer bij de gadgetkist). M: kaart. ☰ MENU: overzicht, verhaal, inventaris en kaart. Klik in de wereld: muis bestuurt de camera. Klik nog een keer (of Esc): muis weer vrij voor de knoppen.</p><h3>Tablet en mobiel</h3><p>Links op het scherm: joystick. Rechts slepen: rondkijken. De gele knop doet wat op dat moment kan.</p>');$('x').textContent='Start avontuur'}
+function menu(){ov('over')}
 $('menu').onclick=menu;
 // Verhaal: de Koperen Kroon
-const S={stok:0,cap:[0,0,0,0,0],tw:[0,0,0,0,0],r:{steen:0,ijzer:0,koper:0,kristal:0},bijl:0,jet:0,bijloff:0,jetoff:0,fuel:3,boss:0,crown:0,end:0,met:0};
+const S={slots:['schep','lamp',null],own:{schep:1,lamp:1},dug:[],log:[],chores:0,stok:0,cap:[0,0,0,0,0],tw:[0,0,0,0,0],r:{steen:0,ijzer:0,koper:0,kristal:0},bijl:0,jet:0,bijloff:0,jetoff:0,fuel:3,boss:0,crown:0,end:0,met:0};
 const CP=[[0,0],[0,550],[550,0],[0,-550],[-550,0]],SN=['Zonnehave','Lianendam','Goudpoort','Rijpburg','Havenstad'],camp=[],nodes=[],flags=[],spikes=[];
 const have=k=>k=='hout'?P.wood:S.r[k],add=(k,n)=>{if(k=='hout')P.wood+=n;else S.r[k]+=n};
 const cost=c=>Object.entries(c).map(([k,n])=>n+' '+k).join(', ');
@@ -374,7 +398,7 @@ const talkS=text=>{panel('<h3>De oude meester</h3><p>'+text+'</p>');btn('Heeft u
 const caps=()=>S.cap.filter(a=>a).length,tws=()=>S.tw.filter(a=>a).length;
 function goal(){if(S.end)return 'Copperfall is uitgespeeld!';if(S.crown)return 'Breng de kroon naar de oude meester';if(S.boss)return 'Ga via de koperen ring naar het verloren paleis';if(tws()==5)return 'Ga via de koperen ring in Zonnehave naar de Koperstad';if(!S.stok)return 'Praat met de oude meester in Zonnehave';
 const i=S.cap.findIndex(a=>!a);if(i>=0){const need=[1,4,7,10,13][i];return level()<need?'Bereik level '+need+' om naar '+SN[i]+' te gaan (doe opdrachten)':'Verover '+SN[i]+': versla het kamp en activeer de zuil'}return 'Bouw de torens: '+tws()+'/5'}
-function meester(){if(S.crown){S.end=1;save();return talkS('De Kroon is terug. Bij de opsplitsing wilde niemand delen: vijf raadsheren eisten elk een stad op, en ik verborg de Kroon in het paleis zodat geen van hen alleen kon heersen. Nu heb jij de vijf steden weer verbonden. <b>Je hebt Copperfall uitgespeeld!</b>')}
+function meester(){if(handIn('meester'))return;if(S.crown){S.end=1;save();return talkS('De Kroon is terug. Bij de opsplitsing wilde niemand delen: vijf raadsheren eisten elk een stad op, en ik verborg de Kroon in het paleis zodat geen van hen alleen kon heersen. Nu heb jij de vijf steden weer verbonden. <b>Je hebt Copperfall uitgespeeld!</b>')}
 if(!S.stok){S.stok=1;save();return talkS('Copperfall was ooit één koninkrijk, bestuurd vanuit de Koperstad. Ik was erbij toen het werd opgesplitst en de Koperen Kroon verdween. Neem deze <b>Overneemstok</b>. Versla het vijandige kamp in een stad en activeer de zuil. Begin hier, ten zuiden van het dorpsplein.')}
 talkS(goal()+'.<br>Koop een bijl bij de gadgetkist of maak er een op de werkbank. Met een bijl hak je steen, ijzer, koper en kristal.'+(caps()>=3&&S.stok<2?' Voor Rijpburg en Havenstad moet je de stok upgraden op een werkbank.':''))}
 function folk(x,z,c){const g=new T.Group();box(0,1.1,0,.7,1,.4,c,g);box(0,1.85,0,.45,.45,.45,0xc99572,g);for(const q of[-.18,.18])box(q,.3,0,.22,.65,.25,0x4a3a2c,g);g.position.set(x,H(x,z),z);scene.add(g);return g}
@@ -384,9 +408,74 @@ const lines=['De oude man heeft de opsplitsing zelf gezien.','Zonder de Koperen 
 npcs.forEach((n,i)=>n.line=lines[i%5]);
 npcs.filter(n=>['Iris','Fenna','Vera'].includes(n.name)&&abs(n.hz-26)<1).forEach(n=>mark('n:'+n.name,n.x,H(n.x,n.z)+2.8,n.z));
 function shopS(title,items){list(title+', '+P.coins+' munten',items.map(([l,c,fn])=>[l+(c?' ('+c+' munten)':''),()=>{if(P.coins<c)return say('Niet genoeg munten');P.coins-=c;close();fn();save()}]))}
-function gadgets(){const it=[];if(!S.bijl||S.bijl<2)it.push(['Stalen bijl: 3 grondstoffen per slag',80,()=>S.bijl=2]);if(S.jet<2)it.push(['Jetpack: houd SPRING om te vliegen'+(caps()<2?' (na 2 steden)':''),caps()<2?0:500,()=>{if(caps()<2)return say('Verover eerst 2 steden');S.jet=2}]);
-if(S.bijl)it.push(['Bijl '+(S.bijloff?'uit de kist halen':'in de kist leggen'),0,()=>S.bijloff^=1]);if(S.jet)it.push(['Jetpack '+(S.jetoff?'uit de kist halen':'in de kist leggen'),0,()=>S.jetoff^=1]);shopS('Gadgetkist'+(S.stok?' (Overneemstok niveau '+S.stok+')':''),it)}
-function craft(){shopS('Gadgets maken',[['Stenen bijl, 1 per slag: 5 hout, 3 steen',0,()=>{if(!S.bijl&&pay({hout:5,steen:3}))S.bijl=1}],['Zelfgemaakte jetpack, zwakker: 10 ijzer, 8 koper, 2 kristal',0,()=>{if(!S.jet&&pay({ijzer:10,koper:8,kristal:2}))S.jet=1}],['Overneemstok upgraden: 6 koper, 2 kristal',0,()=>{if(S.stok==1&&pay({koper:6,kristal:2})){S.stok=2;say('Stok is nu niveau 2')}}]])}
+// id: naam, korte naam, prijs, uitleg
+const GD={schep:['Schep','SCHEP',0,'Graaf in de grond. Soms vind je munten, grondstoffen of een verborgen schat.'],
+lamp:['Lantaarn','LAMP',0,'Aan en uit. Handig in de nacht en in de grot.'],
+haak:['Grijphaak','HAAK',120,'Schiet jezelf vooruit, ook tegen muren en rotsen op.'],
+fles:['Duikfles','DUIKFLES',100,'60 seconden lang geen zuurstofverlies onder water.'],
+detector:['Schatzoeker','ZOEKER',90,'Wijst 30 seconden met een gouden straal naar de dichtstbijzijnde schat. Graaf daar met de schep.'],
+tent:['Veldtent','TENT',150,'Rust even uit: volledig HP. Daarna 2 minuten wachten.'],
+bijl:['Bijl','BIJL',80,'Hak een boom of grondstofblok dat vlakbij staat.'],
+jet:['Jetpack','JETPACK',500,'Geeft een sprong omhoog. Houd ook SPRING vast om te vliegen.']};
+const owns=k=>k=='bijl'?S.bijl>0:k=='jet'?S.jet>0:!!S.own[k];
+function equip(k){if(S.slots.includes(k))return;const n=S.slots.indexOf(null);if(n<0)return say('Zet '+GD[k][0]+' via het menu (Inventaris) op 4, 5 of 6');S.slots[n]=k;say(GD[k][0]+' zit op toets '+(n+4))}
+function gadgets(){const it=[];for(const k of['haak','fles','detector','tent'])if(!owns(k))it.push([GD[k][0]+': '+GD[k][3],GD[k][2],()=>{S.own[k]=1;equip(k)}]);
+if(S.bijl<2)it.push(['Stalen bijl: 3 grondstoffen per slag',80,()=>{S.bijl=2;equip('bijl')}]);
+if(S.jet<2)it.push(['Jetpack'+(caps()<2?' (na 2 steden)':''),caps()<2?0:500,()=>{if(caps()<2)return say('Verover eerst 2 steden');S.jet=2;equip('jet')}]);
+it.push(['Gadgets op 4, 5 en 6 zetten',0,()=>ov('inv')]);shopS('Gadgetkist'+(S.stok?' (Overneemstok niveau '+S.stok+')':''),it)}
+function craft(){shopS('Gadgets maken',[['Stenen bijl, 1 per slag: 5 hout, 3 steen',0,()=>{if(!S.bijl&&pay({hout:5,steen:3})){S.bijl=1;equip('bijl')}}],['Zelfgemaakte jetpack, zwakker: 10 ijzer, 8 koper, 2 kristal',0,()=>{if(!S.jet&&pay({ijzer:10,koper:8,kristal:2})){S.jet=1;equip('jet')}}],['Overneemstok upgraden: 6 koper, 2 kristal',0,()=>{if(S.stok==1&&pay({koper:6,kristal:2})){S.stok=2;say('Stok is nu niveau 2')}}]])}
+// verborgen schatten
+function dry(a,b){for(let r=0;r<150;r+=4)for(let k=0;k<24;k++){const x=a+cos(k/3.82)*r,z=b+sin(k/3.82)*r,y=H(x,z);if(y>1&&!blocked(x,z,y))return[x,z]}return[a,b]}
+const TREASURE=[[25,35],[-75,-25],[70,-90],[-120,70],[-20,-130],[130,40],[60,430],[-200,560],[430,-60],[600,200],[60,-450],[-600,-120]].map(p=>dry(...p));
+const cd={},holes=[];let flesT=0,detT=0,grap=null;
+const lampL=new T.PointLight(0xffd890,0,30);scene.add(lampL);let lampOn=false;
+const gold=new T.Mesh(new T.CylinderGeometry(.5,.5,50,8,1,true),new T.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.45,side:2,fog:false}));gold.visible=false;scene.add(gold);
+const nearest=()=>TREASURE.map((p,i)=>[hypot(p[0]-P.x,p[1]-P.z),i,p]).filter(a=>!S.dug.includes(a[1])).sort((a,b)=>a[0]-b[0])[0];
+const inPalace=()=>abs(P.x-230)<14&&P.z<-222&&P.z>-296;
+const USE={
+schep(){if(!P.ground||H(P.x,P.z)<.2||P.y-H(P.x,P.z)>.3)return say('Hier kun je niet graven');P.atk=.4;
+const h=new T.Mesh(new T.CircleGeometry(.9,10),mat(0x4a3424));h.rotation.x=-PI/2;h.position.set(P.x+sin(P.face),H(P.x+sin(P.face),P.z+cos(P.face))+.08,P.z+cos(P.face));scene.add(h);holes.push(h);if(holes.length>25)scene.remove(holes.shift());
+const t=nearest();if(t&&t[0]<4){S.dug.push(t[1]);P.coins+=75;S.r.kristal+=1;S.r.koper+=2;gain(80);panel('<h2>★ Schat gevonden! ★</h2><p>+75 munten<br>+1 kristal<br>+2 koper<br>+80 XP</p><p>Schatten: '+S.dug.length+'/'+TREASURE.length+'</p>');save();return .5}
+const r=R();if(r<.3){const n=1+R()*8|0;P.coins+=n;say('Opgegraven: '+n+' munten')}else if(r<.5){S.r.steen++;say('Opgegraven: 1 steen')}else if(r<.6){S.r.ijzer++;say('Opgegraven: 1 ijzer')}else if(r<.65){erts++;say('Opgegraven: 1 erts')}else say('Alleen maar aarde...');return 1.5},
+lamp(){lampOn=!lampOn;return .3},
+haak(){if(P.climb||inPalace()||H(P.x,P.z)<-1.2&&P.y<0)return say('De grijphaak werkt hier niet');grap={x:-sin(P.yaw),z:-cos(P.yaw),t:.7,top:P.y+12};P.face=Math.atan2(grap.x,grap.z);P.vy=10;P.ground=false;return 3},
+fles(){flesT=60;P.o2=100;say('Duikfles aan: 60 seconden lucht');return 90},
+detector(){const t=nearest();if(!t)return say('Alle schatten zijn gevonden!');detT=30;gold.position.set(t[2][0],H(...t[2])+25,t[2][1]);say('Schat op '+(t[0]|0)+' m: volg de gouden straal');return 5},
+tent(){P.hp=P.max;P.o2=100;say('Uitgerust in je tent: HP vol');return 120},
+bijl(){const a=acts.find(a=>a.label=='HAKKEN'&&hypot(a.x-P.x,a.z-P.z)<4);P.atk=.4;if(a){a.fn();return .6}
+const i=trees.findIndex(t=>t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<3.5);if(i<0)return say('Niets om te hakken');chop(i,S.bijl*2+2);return .6},
+jet(){if(inPalace()||S.fuel<=0)return say('De jetpack doet het nu niet');P.vy=S.jet==2?13:10;P.y+=.1;P.ground=false;P.climb=null;S.fuel-=.8;return .8}};
+function useG(n){if(paused)return;const k=S.slots[n];if(!k)return say('Leeg: zet een gadget op '+(n+4)+' via het menu');if(cd[k]>0)return say(GD[k][0]+': nog '+Math.ceil(cd[k])+' s');const w=USE[k]();if(typeof w=='number')cd[k]=w}
+[0,1,2].forEach(n=>press('g'+n,()=>useG(n)));
+function gadgetStep(dt){for(const k in cd)cd[k]-=dt;flesT-=dt;detT-=dt;if(flesT>0)P.o2=100;gold.visible=detT>0;
+if(grap){grap.t-=dt;const x=P.x+grap.x*26*dt,z=P.z+grap.z*26*dt;if(!blocked(x,z,P.y)&&canGo(x,z)&&H(x,z)<P.y+.65){P.x=max(-790,min(790,x));P.z=max(-790,min(790,z))}else if(P.y<grap.top){P.vy=10;P.ground=false;grap.t=max(grap.t,.15)}if(grap.t<=0)grap=null}
+lampL.intensity=lampOn?1.6:0;lampL.position.set(P.x,P.y+2.5,P.z);
+for(let n=0;n<3;n++){const b=$('g'+n),k=S.slots[n],t=(n+4)+' '+(k?GD[k][1]:'-')+(cd[k]>0?' '+Math.ceil(cd[k]):'');if(b.textContent!==t)b.textContent=t;b.classList.toggle('aan',k=='lamp'&&lampOn||k=='fles'&&flesT>0)}}
+// ---- overzichtsmenu ----
+const region=()=>P.x>340?'de woestijn':P.z<-340?'het ijsland':P.z>340?'de jungle':P.x<-340?'de kust van de oceaan':'de vallei';
+function progress(){return[['Missies',done.length,QS.length],['Plekken ontdekt',found.size,places.length],['Uitkijktorens',TW.filter(t=>t.on).length,TW.length],['Steden bevrijd',caps(),5],['Koperen torens',tws(),5],['Verhaal (baas, kroon, einde)',S.boss+S.crown+S.end,3],['Schatten',S.dug.length,TREASURE.length],['Gadgets',Object.keys(GD).filter(owns).length,Object.keys(GD).length],['Wapens',owned.length,W.length]]}
+const percent=()=>{const l=progress();return l.reduce((a,[,n,m])=>a+min(1,n/m),0)/l.length*100|0};
+const bar=(n,m)=>'<div class="pb"><i style="width:'+min(100,n/m*100)+'%"></i></div>';
+function story2(){const l=['Copperfall was ooit één koninkrijk, tot de Koperen Kroon verdween.'];
+if(S.stok)l.push('De oude meester gaf je de Overneemstok. Hij was erbij toen het rijk werd opgesplitst.');
+const c=['Zonnehave is bevrijd: hier begon het herstel.','Lianendam in de jungle is weer vrij.','Goudpoort in de woestijn is weer vrij.','Rijpburg in het ijsland is weer vrij.','Havenstad aan de oceaan is weer vrij.'];
+S.cap.forEach((v,i)=>v&&l.push(c[i]));if(tws()==5)l.push('Vijf torens staan. De koperen ring naar de Koperstad is ontwaakt.');else if(tws())l.push('Je bouwde '+tws()+' van de 5 torens.');
+if(S.boss)l.push('De eindbaas van de Koperstad is verslagen. De weg naar het verloren paleis is open.');if(S.crown)l.push('Je vond de Koperen Kroon in het paleis.');if(S.end)l.push('Vijf raadsheren wilden ieder een stad; de meester verborg de Kroon. Jij verbond de steden weer. Einde!');
+return'<ol>'+l.map(a=>'<li>'+a+'</li>').join('')+'</ol>'+(S.end?'':'<p>Nu: <b>'+goal()+'</b></p><p>De rest van het verhaal: ???</p>')}
+function ov(tab='over'){const tabs=[['over','Overzicht'],['story','Verhaal'],['inv','Inventaris'],['map','Kaart'],['game','Spel']];let h='<div class="tabs">'+tabs.map(t=>'<button data-t="'+t[0]+'"'+(t[0]==tab?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
+if(tab=='over')h+='<h3>'+percent()+'% voltooid</h3>'+bar(percent(),100)+'<p>Je bent in <b>'+region()+'</b>. Level '+level()+(level()<20?', nog '+(xpFor(level()+1)-xp)+' XP tot level '+(level()+1):'')+'.<br>Missie: <b>'+(Q?quest()[1]+(Q.ret?' (ga terug naar '+target().n+')':''):'geen')+'</b><br>Verhaaldoel: '+goal()+'</p>'+progress().map(([n,a,m])=>n+': '+a+'/'+m+bar(a,m)).join('')+'<p>Klusjes gedaan: '+S.chores+'</p>';
+if(tab=='story')h+=story2()+'<h3>Laatste voltooide missies</h3><p>'+(S.log.slice(-10).reverse().join('<br>')||'nog geen')+'</p>';
+if(tab=='inv')h+='<p>Munten '+P.coins+', hout '+P.wood+', steen '+S.r.steen+', ijzer '+S.r.ijzer+', koper '+S.r.koper+', kristal '+S.r.kristal+', erts '+erts+', levensdrank '+drank+'/5<br>Kleding: '+(Object.values(G).join('; ')||'geen')+'</p>';
+if(tab=='map')h+='<canvas width="600" height="600" id="bm"></canvas>';
+panel(h);$('panel').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ov(b.dataset.t));
+const head=t=>{const e=document.createElement('h3');e.textContent=t;$('panel').insertBefore(e,$('x'))};
+if(tab=='inv'){head('Wapens (toets 1, 2, 3)');tas.forEach((i,n)=>btn((n+1)+'. '+W[i][0]+', schade '+(W[i][1]+lvl[i])+(i==P.wpn?' (in hand)':''),()=>{P.wpn=i;ov('inv')}));
+owned.filter(i=>!tas.includes(i)).forEach(i=>btn('In de opslag: '+W[i][0],()=>say('Haal hem op bij een blauwe opslagkist')));
+head('Gadgets (toets 4, 5, 6)');for(const k in GD){const p=document.createElement('p'),n=S.slots.indexOf(k);p.innerHTML='<b>'+GD[k][0]+'</b>'+(n>=0?' (op toets '+(n+4)+')':'')+'<br>'+GD[k][3]+(owns(k)?'':'<br><i>Nog niet in bezit: koop bij een gadgetkist</i>');$('panel').insertBefore(p,$('x'));
+if(owns(k)){const row=document.createElement('div');row.className='tabs';[0,1,2].forEach(j=>{const b=document.createElement('button');b.textContent='Zet op '+(j+4);if(n==j)b.className='on';b.onclick=()=>{if(n>=0)S.slots[n]=S.slots[j];S.slots[j]=k;ov('inv');save()};row.appendChild(b)});$('panel').insertBefore(row,$('x'))}}
+if(drank)btn('Levensdrank drinken',()=>{drank--;P.hp=P.max;ov('inv')})}
+if(tab=='map'){drawMap($('bm').getContext('2d'),600,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}
+if(tab=='game'){btn('Verder spelen',close);btn('Spel opslaan',()=>{const ok=save();close();say(ok?'Spel opgeslagen':'Opslaan lukt niet in deze browser')});btn('Laatst opgeslagen spel laden',()=>{noSave=true;location.reload()});btn('Uitleg en besturing',intro);btn('Nieuw spel',()=>list('Echt opnieuw beginnen? Je opgeslagen spel wordt gewist.',[['Ja, nieuw spel',()=>{noSave=true;try{localStorage.removeItem('copperfall')}catch(e){}location.reload()}],['Nee, terug',()=>ov('game')]]))}}
 const price={hout:2,steen:3,ijzer:6,koper:8,kristal:20};
 function wissel(){shopS('Wisselkantoor. '+Object.keys(price).map(k=>have(k)+' '+k).join(', '),Object.entries(price).flatMap(([k,p])=>[['Verkoop 5 '+k+' voor '+p*5+' munten',0,()=>{if(pay({[k]:5})){P.coins+=p*5;wissel()}}],['Koop 5 '+k,p*10,()=>{add(k,5);wissel()}]]))}
 acts.forEach(a=>{if(a.label=='WERKBANK'){const f=a.fn;a.fn=()=>list('Werkbank',[['Wapens en drank',f],['Gadgets maken',craft]])}
