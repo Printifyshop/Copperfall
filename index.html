@@ -360,6 +360,7 @@ for(let i=loot.length;i--;){const l=loot[i];l.c.rotation.y+=dt*3;if(hypot(l.x-P.
 for(const w of workers)w.arm.rotation.x=-1.2+sin(wind.value*5+w.p)*.6;
 for(const d of doors)d.piv.rotation.y+=((d.open?-1.7:0)-d.piv.rotation.y)*min(1,dt*8);
 for(const f of fires){f.f.scale.y=1+sin(wind.value*12)*.2;if(hypot(f.x-P.x,f.z-P.z)<4)P.hp=min(P.max,P.hp+5*dt)}
+if(P.z<-1500&&(abs(P.x)>41.5||abs(P.z+2000)>41.5)){go(0,-1975);P.hp=max(1,P.hp-10);say('Je viel bijna van de luchtstad!')}
 if(P.hp<=0){P.hp=P.max;P.x=0;P.z=18;P.y=4.2;P.climb=null;P.coins=P.coins/2|0;say('Je werd wakker in Zonnehave')}
 reveal(P.x,P.z,2);for(const p of places)if(!found.has(p[0])&&hypot(p[1]-P.x,p[2]-P.z)<30){found.add(p[0]);say('Ontdekt: '+p[0]);gain(25)}
 if(Q&&!Q.ret&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:15))finish();
@@ -373,7 +374,7 @@ $('ctx').style.visibility=cur?'visible':'hidden';if(cur)$('ctx').textContent=cur
 // lucht en camera
 const sunH=sin((time-.25)*2*PI),day=max(0,min(1,sunH*2+.3));
 const sky=new T.Color(0x0a1230).lerp(new T.Color(0x9cc4d8),day);if(abs(sunH)<.25)sky.lerp(new T.Color(0xe8915a),(.25-abs(sunH))*2.5);
-if(cam.position.y<0)sky.set(0x17506b);scene.background=sky;scene.fog.color=sky;scene.fog.far=cam.position.y<0?50:200+130*day;
+if(cam.position.y<0)sky.set(0x17506b);if(P.z<-1500)sky.set(0x6fb8f0);scene.background=sky;scene.fog.color=sky;scene.fog.far=P.z<-1500?520:cam.position.y<0?50:200+130*day;
 sun.intensity=.1+day*.8;hemi.intensity=.25+day*.5;sun.position.set(cos((time-.25)*2*PI),sunH,.4);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);
 const hx=P.x,hy=P.y+2,hz=P.z,dx=sin(P.yaw)*cos(pitch),dy=sin(pitch),dz=cos(P.yaw)*cos(pitch);let dist=.5;
 while(dist<9){const x=hx+dx*(dist+.3),yy=hy+dy*(dist+.3),z=hz+dz*(dist+.3);if(yy<H(x,z)+.3||cols.some(b=>!b.off&&x>b.x0&&x<b.x1&&yy>b.y0&&yy<b.y1&&z>b.z0&&z<b.z1))break;dist+=.3}
@@ -405,7 +406,7 @@ const cost=c=>Object.entries(c).map(([k,n])=>n+' '+k).join(', ');
 function pay(c){if(Object.entries(c).some(([k,n])=>have(k)<n)){say('Nodig: '+cost(c));return false}for(const k in c)add(k,-c[k]);return true}
 const talkS=text=>{panel('<h3>De oude meester</h3><p>'+text+'</p>');btn('Heeft u een opdracht voor mij?',()=>offer('meester','De oude meester',0,meester))};
 const caps=()=>S.cap.filter(a=>a).length,tws=()=>S.tw.filter(a=>a).length;
-function goal(){if(S.end)return 'Copperfall is uitgespeeld!';if(S.crown)return 'Breng de kroon naar de oude meester';if(S.boss)return 'Ga via de koperen ring naar de Koperstad en neem daar de gouden ring naar het paleis';if(tws()==5)return 'Ga via de koperen ring in Zonnehave naar de Koperstad';if(!S.stok)return 'Praat met de oude meester in Zonnehave';
+function goal(){if(P.z<-1500&&!S.crown&&!S.end)return S.boss?'Luchtwereld: neem de gouden ring naar het paleis':'Luchtwereld: versla de bewakers en de eindbaas';if(S.end)return 'Copperfall is uitgespeeld!';if(S.crown)return 'Breng de kroon naar de oude meester';if(S.boss)return 'Ga via de koperen ring naar de Koperstad en neem daar de gouden ring naar het paleis';if(tws()==5)return 'Ga via de koperen ring in Zonnehave naar de Koperstad';if(!S.stok)return 'Praat met de oude meester in Zonnehave';
 const i=S.cap.findIndex(a=>!a);if(i>=0){const need=[1,4,7,10,13][i];return level()<need?'Bereik level '+need+' om naar '+SN[i]+' te gaan (doe opdrachten)':'Verover '+SN[i]+': versla het kamp en activeer de zuil'}return 'Bouw de torens: '+tws()+'/5'}
 function meester(){if(handIn('meester'))return;if(S.crown){S.end=1;save();return talkS('De Kroon is terug. Bij de opsplitsing wilde niemand delen: vijf raadsheren eisten elk een stad op, en ik verborg de Kroon in het paleis zodat geen van hen alleen kon heersen. Nu heb jij de vijf steden weer verbonden. <b>Je hebt Copperfall uitgespeeld!</b>')}
 if(!S.stok){S.stok=1;save();return talkS('Copperfall was ooit één koninkrijk, bestuurd vanuit de Koperstad. Ik was erbij toen het werd opgesplitst en de Koperen Kroon verdween. Neem deze <b>Overneemstok</b>. Versla het vijandige kamp in een stad en activeer de zuil. Begin hier, ten zuiden van het dorpsplein.')}
@@ -461,7 +462,7 @@ if(grap){grap.t-=dt;const x=P.x+grap.x*26*dt,z=P.z+grap.z*26*dt;if(!blocked(x,z,
 lampL.intensity=lampOn?1.6:0;lampL.position.set(P.x,P.y+2.5,P.z);
 for(let n=0;n<3;n++){const b=$('g'+n),k=S.slots[n],t=(n+4)+' '+(k?GD[k][1]:'-')+(cd[k]>0?' '+Math.ceil(cd[k]):'');if(b.textContent!==t)b.textContent=t;b.classList.toggle('aan',k=='lamp'&&lampOn||k=='fles'&&flesT>0)}}
 // ---- overzichtsmenu ----
-const region=()=>P.x>340?'de woestijn':P.z<-340?'het ijsland':P.z>340?'de jungle':P.x<-340?'de kust van de oceaan':'de vallei';
+const region=()=>P.z<-1500?'de luchtwereld':P.x>340?'de woestijn':P.z<-340?'het ijsland':P.z>340?'de jungle':P.x<-340?'de kust van de oceaan':'de vallei';
 function progress(){return[['Missies',done.length,QS.length],['Plekken ontdekt',found.size,places.length],['Uitkijktorens',TW.filter(t=>t.on).length,TW.length],['Steden bevrijd',caps(),5],['Koperen torens',tws(),5],['Verhaal (baas, kroon, einde)',S.boss+S.crown+S.end,3],['Schatten',S.dug.length,TREASURE.length],['Gadgets',Object.keys(GD).filter(owns).length,Object.keys(GD).length],['Wapens',owned.length,W.length]]}
 const percent=()=>{const l=progress();return l.reduce((a,[,n,m])=>a+min(1,n/m),0)/l.length*100|0};
 const bar=(n,m)=>'<div class="pb"><i style="width:'+min(100,n/m*100)+'%"></i></div>';
@@ -513,10 +514,12 @@ function ring(x,z,c,fn){const y=H(x,z),m=new T.Mesh(new T.TorusGeometry(1.6,.2,8
 function go(x,z){P.x=x;P.z=z;P.y=H(x,z)+.3;P.vy=0;reveal(x,z,3)}
 let guard=null;
 ring(0,-14,0xd98236,()=>{if(tws()<5)return say('De koperen ring slaapt. Bouw eerst 5 torens ('+tws()+'/5)');go(0,-1975);if(S.boss)return;if(!guard){guard=[];[[4,-15,-1995],[4,15,-1995],[2,-10,-2010],[2,10,-2010],[7,0,-2025]].forEach(([t,a,b])=>{spawn(t,a,b);guard.push(mons[mons.length-1])});say('De Koperstad. Versla de bewakers en de eindbaas!')}});
-{for(const q of[-40,40]){solid(q,11,-2000,2,10,80,0x9a5a30);solid(0,11,-2000+q,80,10,2,0x9a5a30)}
+{for(const q of[-41,41]){solid(q,6.7,-2000,1,1.4,83,0xe0a84a);solid(0,6.7,-2000+q,83,1.4,1,0xe0a84a)}
+box(0,5.96,-2000,7,.08,80,0xe0a84a);box(0,5.97,-2000,80,.08,7,0xe0a84a);
+for(let i=0;i<60;i++){const h=i*2.4,d=75+i*37%130,x=Math.cos(h)*d,z=-2000+Math.sin(h)*d,y=i*13%46-18;for(const[a,b,w]of[[0,0,16],[8,2,10],[-8,1,11]])box(x+a,y+b,z,w,5,9,0xffffff)}
+for(const[x,y,z]of[[-95,4,-1945],[100,14,-2040],[30,22,-2120]]){box(x,y,z,22,3,22,0xb87333);box(x,y-5,z,13,7,13,0x7a4526);box(x,y+7,z,6,11,6,0xc98a45);box(x,y+14,z,8,3,8,0x3f9a86)}
 for(const a of[-25,25])for(const c of[-22,0,22]){solid(a,12,-2000+c,7,12,7,0xb87333);box(a,19,-2000+c,8,2,8,0x3f9a86);box(a,21,-2000+c,4,2,4,0xe0a84a)}
 box(0,4,-2000,84,3.9,84,0xa8622f);box(0,-1,-2000,60,6,60,0x7a4526);box(0,-8,-2000,34,8,34,0x5c3520);
-for(let i=0;i<70;i++){const h=i*2.4,d=55+i*3.3%90;box(Math.cos(h)*d,-14-i%5*4,-2000+Math.sin(h)*d,18+i%3*7,4,12+i%4*5,0xeef4f8)}
 ring(0,-1968,0x6ff5ff,()=>go(0,-10));ring(12,-1968,0xffd23f,()=>S.boss?go(230,-232):say('Versla eerst de bewakers en de eindbaas'))}
 // Verloren paleis
 const door=z=>{const d=solid(230,11,z,16,10,1,0x4a3524);return d},d1=door(-248),d2=door(-268);for(const s of[-9,9])solid(230+s,11,-260,2,10,62,0x8c7a52);solid(230,11,-292,20,10,2,0x8c7a52);ring(230,-228,0x6ff5ff,()=>go(0,-10));
@@ -526,8 +529,8 @@ for(let i=0;i<3;i++)spikes.push(box(230,6.1,-253-i*5,16,.2,2,0xaa3333));
 box(237,8,-264,2,4,2,0x8c7a52);act(237,6,-266,2,'ZOEKEN',()=>{openD(d2);say('Een verborgen schakelaar! De geheime kamer opent')});
 const d3=solid(230,11,-275,16,10,1,0x4a3524),d4=solid(230,11,-280,16,10,1,0x4a3524);
 const stand=[1,1,1];[223,230,237].forEach((x,i)=>{const m=box(x,7,-272,1,1,1,0xb87333);act(x,6,-272,2.4,'ZUIL DRAAIEN',()=>{if(d3.off)return;stand[i]=stand[i]%3+1;m.scale.y=stand[i];m.position.y=6+stand[i]/2;say('Zuil op stand '+stand[i]);if(stand.join()=='2,3,1'){openD(d3);say('De zuilen kloppen. De derde deur opent')}})});
-box(216,8,-271,.3,2,2,0xe0a84a);act(217,6,-271,2,'LEZEN',()=>say('Midden staat het hoogst, rechts het laagst, links ertussen'));
-const aan=[0,0,1,0],kr=aan.map((v,i)=>{const x=221+i*6,m=box(x,7,-277.5,.9,1.6,.9,v?0x6ff5ff:0x555b60);act(x,6,-277.5,2,'KRISTAL',()=>{if(d4.off)return;for(const k of[i-1,i,i+1])if(kr[k]){aan[k]^=1;kr[k].material=mat(aan[k]?0x6ff5ff:0x555b60)}if(aan.every(v=>v)){openD(d4);say('Alle kristallen branden. De kroonkamer is open')}else say('Laat alle vier de kristallen branden')});return m});
+box(222.2,8,-269.5,.3,2,2,0xe0a84a);act(223,6,-269.5,2,'LEZEN',()=>say('Midden staat het hoogst, rechts het laagst, links ertussen'));
+const aan=[0,0,1,0],kr=aan.map((v,i)=>{const x=224+i*4,m=box(x,7,-277.5,.9,1.6,.9,v?0x6ff5ff:0x555b60);act(x,6,-277.5,2,'KRISTAL',()=>{if(d4.off)return;for(const k of[i-1,i,i+1])if(kr[k]){aan[k]^=1;kr[k].material=mat(aan[k]?0x6ff5ff:0x555b60)}if(aan.every(v=>v)){openD(d4);say('Alle kristallen branden. De kroonkamer is open')}else say('Laat alle vier de kristallen branden')});return m});
 box(230,7,-284,2,2,2,0x8c7a52);const crown=new T.Group();crown.position.set(230,8.35,-284);scene.add(crown);
 {const c=(g,col,x,y,z)=>{const m=new T.Mesh(g,new T.MeshBasicMaterial({color:col,side:2}));m.position.set(x,y,z);crown.add(m)};c(new T.CylinderGeometry(.8,.72,.5,24,1,true),0xe8a33d,0,0,0);
 for(const y of[-.25,.25]){const g=new T.TorusGeometry(y<0?.73:.8,.07,8,24);g.rotateX(Math.PI/2);c(g,0xffd23f,0,y,0)}
