@@ -38,7 +38,7 @@ const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=do
 
 function game(){
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
-const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,1.5));ren.domElement.id='c';document.body.prepend(ren.domElement);
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
 const scene=new T.Scene();scene.fog=new T.Fog(0x9cc4d8,60,330);
 const cam=new T.PerspectiveCamera(65,1,.1,900);
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
@@ -95,6 +95,8 @@ function house(x,z,w,d,c,name){const y=H(x,z);solid(x,y-.1,z,w,.4,d,0x8b6a45);
 solid(x,y+2,z-d/2,w,4,.3,c);solid(x-w/2,y+2,z,.3,4,d,c);solid(x+w/2,y+2,z,.3,4,d,c);
 const s=(w-2)/2;solid(x-1-s/2,y+2,z+d/2,s,4,.3,c);solid(x+1+s/2,y+2,z+d/2,s,4,.3,c);solid(x,y+3.6,z+d/2,2,.8,.3,c);
 solid(x,y+4.2,z,w+.6,.4,d+.6,0x8d3f2e);const rf=new T.Mesh(new T.ConeGeometry(max(w,d)*.75,2.5,4),mat(0xa04a33));rf.rotation.y=PI/4;rf.position.set(x,y+5.6,z);scene.add(rf);
+for(const q of[-1,1])for(const[wx,wz,ww,wd]of[[x+q*w/2,z,.36,1.5],[x+q*(w/4+.5),z+d/2,1.3,.36],[x+q*w/4,z-d/2,1.5,.36]]){box(wx,y+2,wz,ww,1.3,wd,0x9fd8e8);box(wx,y+1.3,wz,ww+.1,.14,wd+.1,0xf3ecd8);box(wx,y+2.7,wz,ww+.1,.14,wd+.1,0x5a3820)}
+box(x+w/4,y+5.6,z-d/4,.8,2.2,.8,0x7d5548);
 // deur
 const piv=new T.Group();piv.position.set(x-1,y,z+d/2);scene.add(piv);box(1,1.6,0,2,3.2,.18,0x5a3820,piv);box(1.7,1.5,.15,.15,.15,.1,0xe0a84a,piv);
 const col={x0:x-1,x1:x+1,y0:y,y1:y+3.2,z0:z+d/2-.15,z1:z+d/2+.15};cols.push(col);
@@ -315,11 +317,11 @@ press('ctx',()=>{if(cur){cur.label=='DUIK'?diveH=true:cur.fn&&cur.fn()}},()=>div
 
 function blocked(x,z,y){return cols.some(b=>!b.off&&x>b.x0-.45&&x<b.x1+.45&&z>b.z0-.45&&z<b.z1+.45&&y+.6<b.y1&&y+2>b.y0)}
 function floorAt(x,z,y){let g=H(x,z);for(const b of cols)if(!b.off&&x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2&&b.y1<=y+.65&&b.y1>g)g=b.y1;return g}
-let phase=0,frame=0;
+let phase=0,frame=0,turboT=0;
 function update(dt){time=(time+dt/300)%1;wind.value+=dt;
 let mx=jx,my=-jy;if(K.KeyW||K.ArrowUp)my+=1;if(K.KeyS||K.ArrowDown)my-=1;if(K.KeyA||K.ArrowLeft)mx-=1;if(K.KeyD||K.ArrowRight)mx+=1;
 const len=max(1,hypot(mx,my));mx/=len;my/=len;const moving=hypot(mx,my)>.1;
-const swim=H(P.x,P.z)<-1.2&&P.y<-.8;const sprint=runT||K.ShiftLeft,spd=swim?(G.vin?9:4):(sprint?12:6.5)*(G.laars?1.35:1);
+const swim=H(P.x,P.z)<-1.2&&P.y<-.8;const sprint=runT||K.ShiftLeft,spd=swim?(G.vin?9:4):(sprint?12:6.5)*(G.laars?1.35:1)*(turboT>0?1.7:1);
 const dive=swim&&(diveH||K.KeyC);let gliding=false;
 if(P.climb){const L=P.climb;P.y+=(my<-.1?-4:4*(my>.1||touch||K.KeyE?1:0))*dt;P.vy=0;if(P.y>=L.top){P.x=L.ex;P.z=L.ez;P.y=L.top;P.climb=null}else if(P.y<L.base){P.y=L.base;P.climb=null}}
 else{if(moving){const s=sin(P.yaw),c=cos(P.yaw),vx=(-s*my+c*mx)*spd*dt,vz=(-c*my-s*mx)*spd*dt;
@@ -328,8 +330,8 @@ let a=Math.atan2(vx,vz)-P.face;a=Math.atan2(sin(a),cos(a));P.face+=a*min(1,dt*12
 const g=floorAt(P.x,P.z,P.y);
 if(swim){P.vy=0;const target=dive?max(g,-6):-1.2;P.y+=(target-P.y)*min(1,dt*3);P.ground=false}
 else{P.vy-=22*dt;gliding=(jumpH||K.KeyQ)&&P.vy<-3&&P.y-g>2;if(gliding)P.vy=G.cape?-1.5:-3;if((jumpH||K.KeyQ)&&S.jet&&S.slots.includes('jet')&&S.fuel>0&&!(abs(P.x-230)<10&&P.z<-228&&P.z>-292)){P.vy=S.jet==2?8:5;S.fuel-=dt;P.ground=false;gliding=false}const ny=P.y+P.vy*dt;
-if(ny<=g||(P.ground&&P.vy<=0&&P.y-g<.6)){if(!P.ground&&P.vy<-8)P.land=.25;if(!P.ground&&P.vy<-26)P.hp-=20;P.y=g;P.vy=0;P.ground=true}else{P.y=ny;P.ground=false}}}
-P.o2=max(0,min(100,P.o2+(swim&&P.y<-1.7?(G.vin?-5:-12):40)*dt));const heet=P.x>370&&!G.mantel,koud=P.z<-370&&!G.jas,inStad=flats.slice(0,4).some(f=>hypot(P.x-f[0],P.z-f[1])<80);if((heet||koud)&&!inStad&&P.hp>15){P.hp-=1.5*dt;if(R()<dt/8)say(heet?'Het is te heet: koop een woestijnmantel':'Het is te koud: koop een bontjas')}
+if(ny<=g||(P.ground&&P.vy<=0&&P.y-g<.6)){if(!P.ground&&P.vy<-8)P.land=.25;if(!P.ground&&P.vy<-26&&S.wear!='veer')P.hp-=20;P.y=g;P.vy=0;P.ground=true}else{P.y=ny;P.ground=false}}}
+P.o2=max(0,min(100,P.o2+(swim&&P.y<-1.7?(S.wear=='duik'?-2:G.vin?-5:-12):40)*dt));const heet=P.x>370&&!G.mantel&&S.wear!='hitte',koud=P.z<-370&&!G.jas&&S.wear!='vorst',inStad=flats.slice(0,4).some(f=>hypot(P.x-f[0],P.z-f[1])<80);if((heet||koud)&&!inStad&&P.hp>15){P.hp-=1.5*dt;if(R()<dt/8)say(heet?'Het is te heet: koop een woestijnmantel':'Het is te koud: koop een bontjas')}
 for(const n of npcs){const t=wind.value*.25+n.p,dx=n.hx+cos(t)*5-n.x,dz=n.hz+sin(t*.7)*5-n.z,d=hypot(dx,dz),ny=H(n.x,n.z);if(d>.3&&hypot(n.x-P.x,n.z-P.z)>2.5){const vx=dx/d*1.5*dt,vz=dz/d*1.5*dt;if(!blocked(n.x+vx,n.z+vz,ny)){n.x+=vx;n.z+=vz}n.g.rotation.y=Math.atan2(vx,vz)}n.g.position.set(n.x,ny,n.z)}if(P.o2==0)P.hp-=10*dt;
 // animatie
 const walking=moving&&P.ground;phase+=dt*(sprint?14:9);const sw=walking?sin(phase)*(sprint?1:.6):0;
@@ -344,10 +346,10 @@ slash.visible=P.atk>.15&&!isBow(P.wpn);slash.position.set(P.x,P.y+1.2,P.z);slash
 // monsters
 for(const m of mons){const t=MT[m.t],sz=t[5];if(m.dead){m.dead-=dt;if(m.dead<=0){m.dead=0;m.hp=t[1];m.x=m.hx;m.z=m.hz;m.g.visible=true}continue}
 const d=hypot(P.x-m.x,P.z-m.z),chase=d<18&&H(P.x,P.z)>-.5;let tx=chase?P.x:m.hx+cos(wind.value*.4+m.hx)*9,tz=chase?P.z:m.hz+sin(wind.value*.4+m.hx)*9;
-const a=Math.atan2(tx-m.x,tz-m.z),v=d<1+sz*.8?0:chase?t[3]:t[3]*.4,nx=m.x+(sin(a)*v+m.kx)*dt,nz=m.z+(cos(a)*v+m.kz)*dt;const gy=H(m.x,m.z);
+const a=Math.atan2(tx-m.x,tz-m.z),v=m.stun>0||d<1+sz*.8?0:chase?t[3]:t[3]*.4,nx=m.x+(sin(a)*v+m.kx)*dt,nz=m.z+(cos(a)*v+m.kz)*dt;const gy=H(m.x,m.z);
 if(H(nx,nz)>-.3&&!blocked(nx,nz,gy)){m.x=nx;m.z=nz}m.kx*=.88;m.kz*=.88;m.cd-=dt;
-if(d<1.3+sz&&abs(P.y-gy)<2&&m.cd<=0){m.cd=1.3;if(P.inv<=0){P.hp-=t[2];P.inv=.8;say(t[0]+' raakt je: -'+t[2]+' HP')}}
-m.flash-=dt;m.m.color.setHex(m.flash>0?0xff2222:t[4]);m.bar.scale.x=1.2*max(0,m.hp/t[1]);m.g.position.set(m.x,H(m.x,m.z),m.z);m.g.rotation.y=a}
+if(d<1.3+sz&&abs(P.y-gy)<2&&m.cd<=0){m.cd=1.3;if(P.inv<=0){const sch=max(1,Math.round(t[2]*(1-((AR[S.wear]||[])[t[8]=='geest'?4:3]||0))));P.hp-=sch;P.inv=.8;say(t[0]+' raakt je: -'+sch+' HP')}}
+m.flash-=dt;m.stun-=dt;m.m.color.setHex(m.flash>0?0xff2222:t[4]);m.bar.scale.x=1.2*max(0,m.hp/t[1]);m.g.position.set(m.x,H(m.x,m.z),m.z);m.g.rotation.y=a}
 for(let i=arrows.length;i--;){const r=arrows[i];r.a.position.x+=r.vx*dt;r.a.position.z+=r.vz*dt;r.t-=dt;const m=mons.find(m=>!m.dead&&hypot(m.x-r.a.position.x,m.z-r.a.position.z)<.7+MT[m.t][5]);if(m)hit(m,r.d);if(m||r.t<0){scene.remove(r.a);arrows.splice(i,1)}}
 for(let i=loot.length;i--;){const l=loot[i];l.c.rotation.y+=dt*3;if(hypot(l.x-P.x,l.z-P.z)<2){P.coins+=l.n;erts++;say('+'+l.n+' munten, +1 erts');scene.remove(l.c);loot.splice(i,1)}}
 for(const w of workers)w.arm.rotation.x=-1.2+sin(wind.value*5+w.p)*.6;
@@ -469,7 +471,8 @@ if(tab=='inv')h+='<p>Munten '+P.coins+', hout '+P.wood+', steen '+S.r.steen+', i
 if(tab=='map')h+='<canvas width="600" height="600" id="bm"></canvas>';
 panel(h);$('panel').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ov(b.dataset.t));
 const head=t=>{const e=document.createElement('h3');e.textContent=t;$('panel').insertBefore(e,$('x'))};
-if(tab=='inv'){head('Wapens (toets 1, 2, 3)');tas.forEach((i,n)=>btn((n+1)+'. '+W[i][0]+', schade '+(W[i][1]+lvl[i])+(i==P.wpn?' (in hand)':''),()=>{P.wpn=i;ov('inv')}));
+if(tab=='inv'){head('Harnas');[null,...S.arm].forEach(k=>btn((k?AR[k][0]+': '+AR[k][2]:'Geen harnas')+(S.wear==k?' (aan)':''),()=>{S.wear=k;save();ov('inv')}));
+head('Wapens (toets 1, 2, 3)');tas.forEach((i,n)=>btn((n+1)+'. '+W[i][0]+', schade '+(W[i][1]+lvl[i])+(i==P.wpn?' (in hand)':''),()=>{P.wpn=i;ov('inv')}));
 owned.filter(i=>!tas.includes(i)).forEach(i=>btn('In de opslag: '+W[i][0],()=>say('Haal hem op bij een blauwe opslagkist')));
 head('Gadgets (toets 4, 5, 6)');for(const k in GD){const p=document.createElement('p'),n=S.slots.indexOf(k);p.innerHTML='<b>'+GD[k][0]+'</b>'+(n>=0?' (op toets '+(n+4)+')':'')+'<br>'+GD[k][3]+(owns(k)?'':'<br><i>Nog niet in bezit: koop bij een gadgetkist</i>');$('panel').insertBefore(p,$('x'));
 if(owns(k)){const row=document.createElement('div');row.className='tabs';[0,1,2].forEach(j=>{const b=document.createElement('button');b.textContent='Zet op '+(j+4);if(n==j)b.className='on';b.onclick=()=>{if(n>=0)S.slots[n]=S.slots[j];S.slots[j]=k;ov('inv');save()};row.appendChild(b)});$('panel').insertBefore(row,$('x'))}}
@@ -512,13 +515,74 @@ for(const g of[...camp,guard])if(g)for(const m of g)if(m.dead)m.dead=1e9;
 if(guard&&!S.boss&&guard.every(m=>m.dead)){S.boss=1;gain(500);say('De eindbaas is verslagen! De koperen ring leidt nu naar het paleis');save()}
 for(const n of npcs){const i=CP.findIndex((c,i)=>i&&hypot(n.hx-c[0],n.hz-c[1])<80);n.g.visible=i<0||!!S.cap[i]}
 for(const n of nodes){n.t-=dt;n.m.visible=n.t<=0}
-const up=Math.sin(wind.value*2.5);spikes.forEach((m,i)=>{const on=Math.sin(wind.value*2.5+i*2)>.3;m.scale.y=on?1.6:.2;if(on&&abs(P.x-230)<8&&abs(P.z-m.position.z)<1.2&&P.y<7)P.hp-=25*dt});
+const up=Math.sin(wind.value*2.5);spikes.forEach((m,i)=>{const on=Math.sin(wind.value*2.5+i*2)>.3;m.scale.y=on?1.6:.2;if(on&&abs(P.x-230)<8&&abs(P.z-m.position.z)<1.2&&P.y<7)P.hp-=(S.wear=='koper'?0:25)*dt});
 if(P.ground)S.fuel=S.jet==2?4:1.5}
-const had=restore();update(0);ready=true;if(!had)intro();
+
+// ---- nieuwe gadgets ----
+let schildT=0;const bol=new T.Mesh(new T.SphereGeometry(1.5,16,12),new T.MeshBasicMaterial({color:0x6ff5ff,transparent:true,opacity:.25,depthWrite:false}));scene.add(bol);
+const rond=r=>mons.filter(m=>!m.dead&&hypot(m.x-P.x,m.z-P.z)<r);
+const NG={magneet:['Muntmagneet','MAGNEET',80,'Trekt alle buit binnen 40 m naar je toe.',()=>{loot.forEach(l=>{if(hypot(l.x-P.x,l.z-P.z)<40){l.x=P.x;l.z=P.z}});return 15}],
+bom:['Knalkruik','BOM',160,'8 schade aan alle monsters vlakbij.',()=>{rond(9).forEach(m=>hit(m,8));say('BOEM!');return 20}],
+vries:['IJsstaf','VRIES',180,'Bevriest monsters 6 seconden.',()=>{rond(16).forEach(m=>{m.stun=6;m.cd=6});say('Bevroren!');return 25}],
+schild:['Kristalschild','SCHILD',220,'8 seconden geen schade van monsters.',()=>{schildT=8;P.inv=8;return 35}],
+veer:['Springveer','VEER',110,'Een enorme sprong omhoog.',()=>{P.vy=19;P.y+=.1;P.ground=false;P.climb=null;return 5}],
+turbo:['Turbolaarzen','TURBO',140,'12 seconden supersnel.',()=>{turboT=12;return 30}],
+drone:['Verkenner','DRONE',130,'Onthult een groot stuk van de kaart.',()=>{reveal(P.x,P.z,14);say('Kaart bijgewerkt');return 30}]};
+for(const k in NG){const[a,b,c,d,f]=NG[k];GD[k]=[a,b,c,d];USE[k]=f}
+// ---- grote gebouwen met trap ----
+const gad=k=>[GD[k][0]+(owns(k)?' (in bezit, uitrusten)':': '+GD[k][3]),owns(k)?0:GD[k][2],()=>{S.own[k]=1;equip(k)}];
+const eet=(n,c,hp)=>[n+', +'+hp+' HP',c,()=>P.hp=min(P.max,P.hp+hp)];
+const gr=(k,n,c)=>[n+' '+k,c,()=>add(k,n)];
+const waar=k=>[goods[k][0]+(G[k]?' (in bezit)':': '+goods[k][2]),G[k]?0:goods[k][1],()=>G[k]=goods[k][0]+': '+goods[k][2]];
+const wap=i=>[W[i][0]+', schade '+W[i][1],owned.includes(i)?0:W[i][3],()=>give(i)];
+function groot(x,z,naam,kl,beneden,boven,open){const y=H(x,z),top=y+4;
+solid(x,y-.1,z,18,.4,14,0x9a7a55);solid(x,y+4,z-7,18,8,.4,kl);for(const q of[-1,1]){solid(x+q*9,y+4,z,.4,8,14,kl);solid(x+q*5.5,y+4,z+7,7,8,.4,kl);
+for(const h of[2,6])for(const a of[-3.5,3.5]){box(x+q*9,y+h,z+a,.5,1.6,2.2,0x9fd8e8);box(x+q*9,y+h-.9,z+a,.6,.16,2.4,0xf3ecd8)}box(x+q*5.5,y+2,z+7,3,1.8,.5,0x9fd8e8);box(x+q*5.5,y+6,z+7,3,1.6,.5,0x9fd8e8);box(x+q*2.2,y+1.8,z+7.4,.5,3.6,.5,0xf3ecd8)}
+solid(x,y+6,z+7,4,4,.4,kl);box(x,y+3.9,z+7.8,6,.25,1.8,0xc9483b);
+for(let i=1;i<=10;i++)solid(x-7.4,y+.1+i*.195,z+5.9-i*.9,2.8,i*.39,.9,i%2?0x8b6a45:0x7a5a38);
+solid(x+1.5,y+3.85,z,15,.3,14,0xb08a60);solid(x-7.4,y+3.85,z-5,2.8,.3,4,0xb08a60);
+solid(x,y+8.2,z,18.8,.4,14.8,0x8d3f2e);for(const q of[-1,1]){box(x,y+8.8,z+q*7.2,18.8,.8,.4,0x6e2f24);box(x+q*9.2,y+8.8,z,.4,.8,14,0x6e2f24)}
+const cv=document.createElement('canvas');cv.width=512;cv.height=96;const g=cv.getContext('2d');g.fillStyle='#1d353b';g.fillRect(0,0,512,96);g.fillStyle='#e0a84a';g.font='bold 52px Verdana';g.textAlign='center';g.fillText(naam,256,66);
+const bord=new T.Mesh(new T.PlaneGeometry(7,1.3),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv)}));bord.position.set(x,y+4.9,z+7.3);scene.add(bord);
+const winkel=(px,py,pz,titel,fn)=>{solid(px,py+.6,pz,4,1.2,1.2,0x6b4a2b);for(let k=0;k<4;k++){box(px-1.4+k*.9,py+1.45,pz,.5,.5,.5,[0xe8607a,0xffd23f,0x6fdc8c,0x6ff5ff][k]);box(px-1.4+k*.9,py+1.6+k%2*.9,z-6.6,.6,.7,.4,[0x55508a,0xc08a35,0x2f6f6a,0x9c4a3c][k])}folk(px,pz-1.4,0x2f6f6a).position.y=py;
+act(px,py,pz+1.2,2.8,'WINKEL',()=>open()?shopS(titel,fn()):say('Gesloten tot de stad bevrijd is'))};
+winkel(x-1,y+.1,z-3,naam+', beneden',beneden);winkel(x+4.5,y+.1,z-3,naam+', hoek',()=>[eet('Koek',4,20),eet('Soep',10,60),gr('hout',10,15)]);
+if(boven)winkel(x+2,top,z-3,naam+', boven',boven);else bed(x+5,top,z-3)}
+const altijd=()=>true;
+groot(-30,32,'Warenhuis',0xd9c39a,()=>[eet('Appeltaart',12,80),waar('laars'),waar('cape'),waar('vin'),waar('mantel'),waar('jas'),gr('hout',25,30),gr('steen',10,40)],()=>[wap(1),wap(2),wap(4),wap(5),wap(6),['Levensdrank (max 5)',25,()=>drank=min(5,drank+1)],['1 erts',30,()=>erts++]],altijd);
+groot(32,34,'Uitvinderij',0x8fb0b8,()=>['magneet','veer','turbo','drone'].map(gad),()=>['bom','vries','schild','haak','fles','detector','tent'].map(gad),altijd);
+groot(0,48,'Landhuis',0xc7a6a0,()=>[eet('Feestmaal',30,200),['Hartkristal, +10 max HP',90,()=>{P.max+=10;P.hp=P.max}]],null,altijd);
+CP.forEach(([x,z],i)=>{if(i)groot(x-30,z+40,SN[i]+' Bazaar',[0,0x8f9f6a,0xd8b070,0xb8cad6,0xc4b6a0][i],()=>[eet('Stoofpot',14,90),gr('ijzer',5,70),gr('koper',5,80),gr('kristal',1,90),waar('laars'),waar('cape')],()=>Object.keys(NG).map(gad),()=>!!S.cap[i])});
+// ---- mooiere wereld ----
+const wm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,fog:false}),wolken=new T.Group(),pof=new T.IcosahedronGeometry(1,1);
+for(let i=0;i<45;i++){const cx=(R()-.5)*1400,cz=(R()-.5)*1400;for(let k=0;k<5;k++){const m=new T.Mesh(pof,wm);m.position.set(cx+k*11-22,95+R()*5,cz+R()*14);m.scale.set(14+R()*9,5+R()*4,10+R()*7);wolken.add(m)}}scene.add(wolken);
+const zon=new T.Mesh(new T.SphereGeometry(14,16,12),new T.MeshBasicMaterial({color:0xffe9a0,fog:false}));scene.add(zon);
+water.geometry=new T.PlaneGeometry(1600,1600,240,240);water.material=new T.MeshPhongMaterial({color:0x2a86b0,transparent:true,opacity:.76,side:2,shininess:90,specular:0x88bbcc,flatShading:true});
+water.material.onBeforeCompile=q=>{q.uniforms.t=wind;q.vertexShader='uniform float t;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z+=sin(position.x*.35+t*1.6)*.12+cos(position.y*.3+t*1.2)*.12;')};
+const lamp=new T.MeshBasicMaterial({color:0xfff0b0});CP.forEach(([x,z])=>{for(const a of[-9,9])for(const b of[-24,4,26]){box(x+a,H(x+a,z+b)+1.6,z+b,.18,3.2,.18,0x2c2c34);const l=box(x+a,H(x+a,z+b)+3.3,z+b,.5,.5,.5,0);l.material=lamp}});
+sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
+function mooi(dt){const ar=AR[S.wear];vest.visible=helm.visible=!!ar;if(ar)vest.material=helm.material=mat(ar[5]);turboT-=dt;schildT-=dt;bol.visible=schildT>0;bol.position.set(P.x,P.y+1.1,P.z);
+const a=(time-.25)*2*PI,h=sin(a);sun.target.position.set(P.x,P.y,P.z);sun.position.set(P.x+cos(a)*90,P.y+max(.15,h)*90,P.z+36);
+zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));
+mat(0x9fd8e8).emissive.setHex(h<.05?0xb07820:0x000000);lamp.color.setHex(h<.05?0xfff0b0:0x8a8a80)}
+// ---- harnassen: naam, prijs, uitleg, bescherming monsters, bescherming schimmen, kleur
+const AR={leer:['Leren vest',0,'20% minder schade van monsters',.2,.2,0x8b5a2b],
+ridder:['Ridderharnas',260,'55% minder van monsters, weinig tegen schimmen',.55,.1,0xaab4be],
+maan:['Maanpantser',220,'75% minder van schimmen, 20% van andere monsters',.2,.75,0x8a7ad0],
+hitte:['Zandpantser',180,'beschermt tegen hitte, 25% tegen monsters',.25,.25,0xd8a94a],
+vorst:['Vorstpantser',180,'beschermt tegen kou, 25% tegen monsters',.25,.25,0x9fe8ff],
+veer:['Veerpantser',150,'geen valschade, 10% tegen monsters',.1,.1,0x6fdc8c],
+duik:['Duikerspantser',170,'veel langer onder water, 10% tegen monsters',.1,.1,0x2f6f9a],
+koper:['Koperharnas',350,'beschermt tegen de valkuilen, 40% tegen monsters',.4,.4,0xb87333]};
+S.arm=['leer'];S.wear='leer';
+const vest=box(0,1.25,0,.84,.78,.54,0x8b5a2b,body),helm=box(0,2.13,0,.55,.18,.55,0x8b5a2b,body);
+function harnas(){shopS('Harnassmid (wisselen via Inventaris)',Object.entries(AR).filter(([k])=>!S.arm.includes(k)).map(([k,a])=>[a[0]+': '+a[2],a[1],()=>{S.arm.push(k);S.wear=k;say(a[0]+' aangetrokken')}]))}
+CP.forEach(([x,z],i)=>stall(i?x+30:0,i?z+40:30,0x8a8f98,'HARNAS',harnas));
+const had=restore();update(0);mooi(0);scene.traverse(o=>{if(o.isMesh&&o.material.isMeshLambertMaterial){o.receiveShadow=true;o.castShadow=!o.material.vertexColors&&!(o.isInstancedMesh&&o.count>800)}});ready=true;if(!had)intro();
 setInterval(save,30000);addEventListener('pagehide',save);
 say(touch?'Welkom in Zonnehave. Links lopen, rechts slepen om te kijken.':'WASD lopen, Shift rennen, Q springen/zweven, E actie, F aanval, klik = muiscamera');
 let last=performance.now();
-ren.setAnimationLoop(now=>{const dt=min(.05,(now-last)/1000);last=now;try{if(!paused)update(max(0,dt));ren.render(scene,cam)}catch(e){ren.setAnimationLoop(null);fail('Spel gestopt: '+e.message)}});
+ren.setAnimationLoop(now=>{const dt=min(.05,(now-last)/1000);last=now;try{if(!paused){update(max(0,dt));mooi(max(0,dt))}ren.render(scene,cam)}catch(e){ren.setAnimationLoop(null);fail('Spel gestopt: '+e.message)}});
 }
 load(0);
 </script></body></html>
