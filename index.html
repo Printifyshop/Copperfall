@@ -82,7 +82,7 @@ const blade=new T.ConeGeometry(.12,.8,3);blade.translate(0,.4,0);
 inst(blade,sway(0x78a843),spots(9000,330),d=>{d.rotation.y=R()*6;d.scale.setScalar(.6+R())});
 const fl=new T.OctahedronGeometry(.16);fl.translate(0,.55,0);
 for(const c of[0xffd23f,0xe8607a,0xf5f0ff])inst(fl,sway(c),spots(350,300),()=>{});
-inst(new T.DodecahedronGeometry(1),mat(0x8a857a),spots(250,720),d=>d.scale.set(R()*2+.3,R()+.3,R()*2+.3));
+const rk=spots(250,720).map(p=>({p,hp:3,s:1})),rkM=inst(new T.DodecahedronGeometry(1),mat(0x8a857a),rk.map(r=>r.p),(d,i)=>{d.scale.set(R()*2+.3,R()+.3,R()*2+.3);rk[i].s=max(d.scale.x,d.scale.z)});
 
 // Biomen
 function area(n,cx,cz){const a=[];for(let i=0;i<n*3&&a.length<n;i++){const u=R()-.5,v=R()-.5,X=cx?cx+u*360:u*720,Z=cx?v*700:cz+v*360,y=H(X,Z);if(y>.7&&!flats.some(f=>hypot(X-f[0],Z-f[1])<f[2]+10))a.push([X,y,Z])}return a}
@@ -361,6 +361,8 @@ if(Q&&!Q.ret&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:
 // contextknop
 gadgetStep(dt);if(Q){const t=target();beam.position.set(t.x,H(t.x,t.z)+30,t.z)}story(dt);cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
 if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,'Ik loop even een rondje door de stad.',max(0,names.indexOf(n.name)),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
+if(!cur){const i=trees.findIndex(t=>t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<3);if(i>=0)cur={label:'HAKKEN',fn:()=>{P.atk=.4;chop(i,S.bijl?S.bijl*2:1)}}}
+if(!cur){const i=rk.findIndex(r=>r.hp>0&&hypot(r.p[0]-P.x,r.p[2]-P.z)<r.s+1.5);if(i>=0)cur={label:'STEEN HAKKEN',fn:()=>{const r=rk[i],q=S.bijl==2?3:1;P.atk=.4;S.r.steen+=q;say('+'+q+' steen');if(!--r.hp){rkM.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));rkM.instanceMatrix.needsUpdate=true}}}}
 if(!cur&&swim)cur={label:'DUIK'};
 $('ctx').style.visibility=cur?'visible':'hidden';if(cur)$('ctx').textContent=cur.label;
 // lucht en camera
@@ -467,7 +469,7 @@ return'<ol>'+l.map(a=>'<li>'+a+'</li>').join('')+'</ol>'+(S.end?'':'<p>Nu: <b>'+
 function ov(tab='over'){const tabs=[['over','Overzicht'],['story','Verhaal'],['inv','Inventaris'],['map','Kaart'],['game','Spel']];let h='<div class="tabs">'+tabs.map(t=>'<button data-t="'+t[0]+'"'+(t[0]==tab?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
 if(tab=='over')h+='<h3>'+percent()+'% voltooid</h3>'+bar(percent(),100)+'<p>Je bent in <b>'+region()+'</b>. Level '+level()+(level()<20?', nog '+(xpFor(level()+1)-xp)+' XP tot level '+(level()+1):'')+'.<br>Missie: <b>'+(Q?quest()[1]+(Q.ret?' (ga terug naar '+target().n+')':''):'geen')+'</b><br>Verhaaldoel: '+goal()+'</p>'+progress().map(([n,a,m])=>n+': '+a+'/'+m+bar(a,m)).join('')+'<p>Klusjes gedaan: '+S.chores+'</p>';
 if(tab=='story')h+=story2()+'<h3>Laatste voltooide missies</h3><p>'+(S.log.slice(-10).reverse().join('<br>')||'nog geen')+'</p>';
-if(tab=='inv')h+='<p>Munten '+P.coins+', hout '+P.wood+', steen '+S.r.steen+', ijzer '+S.r.ijzer+', koper '+S.r.koper+', kristal '+S.r.kristal+', erts '+erts+', levensdrank '+drank+'/5<br>Kleding: '+(Object.values(G).join('; ')||'geen')+'</p>';
+if(tab=='inv')h+='<p>Munten '+P.coins+', hout '+P.wood+', steen '+S.r.steen+', ijzer '+S.r.ijzer+', koper '+S.r.koper+', kristal '+S.r.kristal+', diamant '+S.r.diamant+', erts '+erts+', levensdrank '+drank+'/5<br>Kleding: '+(Object.values(G).join('; ')||'geen')+'</p>';
 if(tab=='map')h+='<canvas width="600" height="600" id="bm"></canvas>';
 panel(h);$('panel').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ov(b.dataset.t));
 const head=t=>{const e=document.createElement('h3');e.textContent=t;$('panel').insertBefore(e,$('x'))};
@@ -479,15 +481,24 @@ if(owns(k)){const row=document.createElement('div');row.className='tabs';[0,1,2]
 if(drank)btn('Levensdrank drinken',()=>{drank--;P.hp=P.max;ov('inv')})}
 if(tab=='map'){drawMap($('bm').getContext('2d'),600,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}
 if(tab=='game'){btn('Verder spelen',close);btn('Spel opslaan',()=>{const ok=save();close();say(ok?'Spel opgeslagen':'Opslaan lukt niet in deze browser')});btn('Laatst opgeslagen spel laden',()=>{noSave=true;location.reload()});btn('Uitleg en besturing',intro);btn('Nieuw spel',()=>list('Echt opnieuw beginnen? Je opgeslagen spel wordt gewist.',[['Ja, nieuw spel',()=>{noSave=true;try{localStorage.removeItem('copperfall')}catch(e){}location.reload()}],['Nee, terug',()=>ov('game')]]))}}
-const price={hout:2,steen:3,ijzer:6,koper:8,kristal:20};
+const price={hout:2,steen:3,ijzer:6,koper:8,kristal:20,diamant:40};
 function wissel(){shopS('Wisselkantoor. '+Object.keys(price).map(k=>have(k)+' '+k).join(', '),Object.entries(price).flatMap(([k,p])=>[['Verkoop 5 '+k+' voor '+p*5+' munten',0,()=>{if(pay({[k]:5})){P.coins+=p*5;wissel()}}],['Koop 5 '+k,p*10,()=>{add(k,5);wissel()}]]))}
 acts.forEach(a=>{if(a.label=='WERKBANK'){const f=a.fn;a.fn=()=>list('Werkbank',[['Wapens en drank',f],['Gadgets maken',craft]])}
 const i=CP.findIndex((c,i)=>i&&hypot(a.x-c[0],a.z-c[1])<60);if(i>0&&(a.label=='WINKEL'||a.label=='WAPENS')){const f=a.fn;a.fn=()=>S.cap[i]?f():say('Gesloten tot '+SN[i]+' bevrijd is')}});
+function brok(g,x,y,z,sx,sy,sz,c){const m=new T.Mesh(new T.DodecahedronGeometry(1,0),mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(R()*3,R()*3,0);g.add(m);return m}
+function delver(k,x,z){const y=H(x,z),g=new T.Group(),vaste=new T.Group();scene.add(g,vaste);
+if(k=='hout')for(const[a,b]of[[-2,0],[1.5,-1.5],[1,1.5]]){const t=new T.Mesh(new T.CylinderGeometry(.28,.45,4,7),mat(0x6b4a2b));t.position.set(x+a,y+2,z+b);g.add(t);for(const[u,v,w,r,c]of[[0,4.8,0,1.6,0x3f7a35],[1,4.1,.3,1.1,0x4f8c3c],[-.9,3.9,-.4,1,0x356b30]])brok(g,x+a+u,y+v,z+b+w,r,r,r,c)}
+else if(k=='steen')for(const[a,h,b,r]of[[0,.9,0,1.5],[1.6,.5,.6,.9],[-1.4,.6,.4,1],[.4,.3,1.6,.6]])brok(g,x+a,y+h,z+b,r,r*.8,r,0x8a857a);
+else{for(const[a,h,b,r]of[[-3,1,-1.5,2.4],[3,1,-1.5,2.4],[0,3.8,-2,2.8],[0,1.5,-3.6,3]])brok(vaste,x+a,y+h,z+b,r,r,r,0x6e675d);
+box(x,y+1.4,z-1.1,2.6,2.8,.4,0x0c0a08,vaste);for(const q of[-1.5,1.5])box(x+q,y+1.5,z-.7,.35,3,.35,0x7a5230,vaste);box(x,y+3.1,z-.7,3.6,.4,.5,0x7a5230,vaste);
+for(const q of[-.45,.45])box(x+q,y+.08,z+1,.1,.1,3.6,0x555b60,vaste);box(x+2.6,y+.7,z+1.2,1.3,.7,1,0x5a3820,vaste);
+const c={ijzer:0xb0603f,koper:0xf08a30,diamant:0x9ff8ff}[k];for(const[a,h,b]of[[-2.2,1,.5],[-1.9,2.3,-.1],[2.1,1.7,.4],[2.6,1,.9],[.3,3.7,-.1],[2.6,1.3,1.2]]){const o=brok(g,x+a,y+h,z+b,.42,.55,.42,c);if(k=='diamant')o.material=new T.MeshPhongMaterial({color:c,emissive:0x1a6a80,shininess:120,flatShading:true})}}
+const n={m:g,t:0,hp:3};nodes.push(n);act(x,y,z+1.5,4,'HAKKEN',()=>{if(k!='hout'&&(!S.bijl||S.bijloff))return say('Je hebt een bijl nodig');if(n.t>0)return say('Even wachten tot het terug is');P.atk=.4;const q=S.bijl==2?3:1,w=k=='diamant'&&R()<.6?'kristal':k;add(w,q);say('+'+q+' '+w);if(!--n.hp){n.hp=3;n.t=20}})}
 function stall(x,z,c,label,fn){const y=H(x,z);solid(x,y+.6,z,3,1.2,1.4,0x8b6a45);box(x,y+3,z,3.6,.3,2,c);for(const q of[-1.6,1.6])box(x+q,y+1.5,z,.15,3,.15,0x5a3820);act(x,y,z,3,label,fn)}
 CP.forEach(([x,z],i)=>{
 const kist=i?[x+18,z+30]:[-11,0],wis=i?[x-18,z+30]:[11,0];stall(...kist,0x2f6f9a,'GADGETS',gadgets);stall(...wis,0xe0a84a,'WISSELEN',wissel);
 [[-1,'Bakkerij','Brood, herstel 40 HP',8,()=>P.hp=min(P.max,P.hp+40)],[1,'Alchemist','Levensdrank (max 5)',25,()=>drank=min(5,drank+1)]].forEach(([q,n,l,c,f])=>{const hx=i?x+q*45:q*16,hz=i?z-5:42,y=house(hx,hz,9,8,q<0?0xe8cfa0:0xa9b7c9,n);act(hx-1,y,hz-2,3,'WINKEL',()=>!i||S.cap[i]?shopS(n,[[l,c,f]]):say('Gesloten tot de stad bevrijd is'))});
-[['hout',0x6b4a2b],['steen',0x8a857a],['ijzer',0x9a5a44],['koper',0xd98236],['kristal',0x6ff5ff]].forEach(([k,c],j)=>{const nx=i?x+(j<3?-68:68):(j<3?-36:36),nz=z+(j<3?j*12-12:j*14-49),y=H(nx,nz),m=box(nx,y+.8,nz,1.6,1.6,1.6,c);const n={m,t:0};nodes.push(n);act(nx,y,nz,3,'HAKKEN',()=>{if(!S.bijl||S.bijloff)return say('Je hebt een bijl nodig');if(n.t>0)return say('Even wachten tot het terug is');const q=S.bijl==2?3:1;add(k,q);n.t=15;say('+'+q+' '+k)})});
+['hout','steen','ijzer','koper','diamant'].forEach((k,j)=>{const nx=i?x+(j<3?-68:68):(j<3?-36:36),nz=z+(j<3?j*12-12:j*14-49);delver(k,nx,nz)});
 const px=x,pz=z+(i?30:34),py=H(px,pz);solid(px,py+2,pz,1,4,1,0xb87333);flags[i]=box(px,py+4.6,pz,1.2,1.2,1.2,0xb03030);
 act(px,py,pz,3,'ZUIL',()=>{const need=i>2?2:1;if(S.cap[i])return say(SN[i]+' is van jou');if(S.stok<need)return say(S.stok?'Upgrade eerst de stok op een werkbank':'Je hebt de Overneemstok nodig');const n=camp[i]?camp[i].filter(m=>!m.dead).length:1;if(n)return say('Versla eerst het kamp: nog '+n);S.cap[i]=1;P.coins+=100;apply();gain(200);say(SN[i]+' is bevrijd! Bewoners en winkels zijn terug');save()});
 const tx=x,tz=z-(i?35:32),ty=H(tx,tz),need={hout:20,steen:15,ijzer:8,koper:6,kristal:3};box(tx,ty+.15,tz,7,.3,7,0x555555);
@@ -578,7 +589,7 @@ S.arm=['leer'];S.wear='leer';
 const vest=box(0,1.25,0,.84,.78,.54,0x8b5a2b,body),helm=box(0,2.13,0,.55,.18,.55,0x8b5a2b,body);
 function harnas(){shopS('Harnassmid (wisselen via Inventaris)',Object.entries(AR).filter(([k])=>!S.arm.includes(k)).map(([k,a])=>[a[0]+': '+a[2],a[1],()=>{S.arm.push(k);S.wear=k;say(a[0]+' aangetrokken')}]))}
 CP.forEach(([x,z],i)=>stall(i?x+30:0,i?z+40:30,0x8a8f98,'HARNAS',harnas));
-const had=restore();update(0);mooi(0);scene.traverse(o=>{if(o.isMesh&&o.material.isMeshLambertMaterial){o.receiveShadow=true;o.castShadow=!o.material.vertexColors&&!(o.isInstancedMesh&&o.count>800)}});ready=true;if(!had)intro();
+const had=restore();S.r.diamant=S.r.diamant||0;update(0);mooi(0);scene.traverse(o=>{if(o.isMesh&&o.material.isMeshLambertMaterial){o.receiveShadow=true;o.castShadow=!o.material.vertexColors&&!(o.isInstancedMesh&&o.count>800)}});ready=true;if(!had)intro();
 setInterval(save,30000);addEventListener('pagehide',save);
 say(touch?'Welkom in Zonnehave. Links lopen, rechts slepen om te kijken.':'WASD lopen, Shift rennen, Q springen/zweven, E actie, F aanval, klik = muiscamera');
 let last=performance.now();
