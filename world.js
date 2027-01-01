@@ -1,8 +1,10 @@
 // World placement helpers. Keep foliage on walkable ground and out of the river channel.
 export function createGroundSpots(count, radius, heightAt, flats) {
   const spots = [];
+  const cells = new Map();
   let attempts = 0;
   const maxAttempts = count * 120;
+  const cellSize = 2.8;
 
   while (spots.length < count && attempts < maxAttempts) {
     attempts++;
@@ -24,9 +26,22 @@ export function createGroundSpots(count, radius, heightAt, flats) {
     );
     if (nearBuilding) continue;
 
-    // Avoid placing too many props almost on top of each other.
-    if (spots.some(p => Math.hypot(x - p[0], z - p[2]) < 2.8)) continue;
-    spots.push([x, y, z]);
+    // Spatial hash keeps dense grass placement fast.
+    const gx = Math.floor(x / cellSize), gz = Math.floor(z / cellSize);
+    let crowded = false;
+    for (let dx = -1; dx <= 1 && !crowded; dx++) {
+      for (let dz = -1; dz <= 1 && !crowded; dz++) {
+        const bucket = cells.get((gx + dx) + "," + (gz + dz));
+        if (bucket && bucket.some(p => Math.hypot(x - p[0], z - p[1]) < cellSize)) crowded = true;
+      }
+    }
+    if (crowded) continue;
+
+    const point = [x, y, z];
+    spots.push(point);
+    const key = gx + "," + gz;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(point);
   }
 
   return spots;
