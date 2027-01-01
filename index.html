@@ -37,7 +37,7 @@ if(i>=u.length)return fail('Three.js kon niet laden. Controleer je internetverbi
 const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl')))return fail('WebGL is niet beschikbaar in deze browser. Zet hardwareversnelling aan of gebruik een andere browser.');game()}catch(e){fail('Start mislukt: '+e.message)}};s.onerror=()=>load(i+1);document.head.appendChild(s)}
 
 async function game(){
-  const { createForest, createLandmarks } = await import("./models.js?v=2");
+  const { createForest, createLandmarks } = await import("./models.js?v=3");
   const { createGroundSpots } = await import("./world.js");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
@@ -76,7 +76,23 @@ scene.add(new T.Mesh(tg,new T.MeshStandardMaterial({
   roughness:0.95,
   metalness:0
 })));
-const water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:0x2f7fa8,transparent:true,opacity:.72,side:2}));water.rotation.x=-PI/2;scene.add(water);
+// Smalle rivier die de bestaande rivierbedding volgt; geen blauwe waterplaat over de hele wereld.
+const water=new T.Group();scene.add(water);
+{
+  const positions=[],indices=[],segments=220;
+  for(let i=0;i<=segments;i++){
+    const z=-780+i*(1560/segments),cx=riverX(z);
+    const width=17+2.5*Math.sin(z*.035);
+    const surface=-1.85+Math.sin(z*.018)*.08;
+    positions.push(cx-width,surface,z,cx+width,surface,z);
+    if(i<segments){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const riverMat=new T.MeshPhongMaterial({color:0x2a86b0,transparent:true,opacity:.82,side:T.DoubleSide,shininess:95,specular:0x9bcddd});
+  const river=new T.Mesh(geo,riverMat);river.receiveShadow=true;water.add(river);
+}
 
 // Planten (alleen boven water)
 const D=new T.Object3D();
@@ -648,8 +664,14 @@ CP.forEach(([x,z],i)=>{if(i)groot(x-30,z+40,SN[i]+' Bazaar',[0,0x8f9f6a,0xd8b070
 const wm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,fog:false}),wolken=new T.Group(),pof=new T.IcosahedronGeometry(1,1);
 for(let i=0;i<45;i++){const cx=(R()-.5)*1400,cz=(R()-.5)*1400;for(let k=0;k<5;k++){const m=new T.Mesh(pof,wm);m.position.set(cx+k*11-22,95+R()*5,cz+R()*14);m.scale.set(14+R()*9,5+R()*4,10+R()*7);wolken.add(m)}}scene.add(wolken);
 const zon=new T.Mesh(new T.SphereGeometry(14,16,12),new T.MeshBasicMaterial({color:0xffe9a0,fog:false}));scene.add(zon);
-water.geometry=new T.PlaneGeometry(1600,1600,240,240);water.material=new T.MeshPhongMaterial({color:0x2a86b0,transparent:true,opacity:.76,side:2,shininess:90,specular:0x88bbcc,flatShading:true});
-water.material.onBeforeCompile=q=>{q.uniforms.t=wind;q.vertexShader='uniform float t;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z+=sin(position.x*.35+t*1.6)*.12+cos(position.y*.3+t*1.2)*.12;')};
+// Kleine golfbewegingen alleen op het rivieroppervlak.
+water.children.forEach(river=>{
+  river.material.onBeforeCompile=q=>{
+    q.uniforms.t=wind;
+    q.vertexShader='uniform float t;\\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\ntransformed.y+=sin(position.x*.22+t*1.5)*.045+cos(position.z*.11+t*1.1)*.035;');
+  };
+  river.material.needsUpdate=true;
+});
 const lamp=new T.MeshBasicMaterial({color:0xfff0b0});CP.forEach(([x,z])=>{for(const a of[-9,9])for(const b of[-24,4,26]){box(x+a,H(x+a,z+b)+1.6,z+b,.18,3.2,.18,0x2c2c34);const l=box(x+a,H(x+a,z+b)+3.3,z+b,.5,.5,.5,0);l.material=lamp}});
 sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:3072,touch?1024:3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
 function mooi(dt){const ar=AR[S.wear];vest.visible=helm.visible=!!ar;if(ar)vest.material=helm.material=mat(ar[5]);turboT-=dt;schildT-=dt;bol.visible=schildT>0;bol.position.set(P.x,P.y+1.1,P.z);
