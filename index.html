@@ -16,8 +16,8 @@ button{font:bold 12px Verdana;color:var(--ink);background:var(--panel);border:2p
 #joy{position:fixed;width:110px;height:110px;border:3px solid #fff8;border-radius:50%;display:none;pointer-events:none}
 #joy i{position:absolute;width:46px;height:46px;left:32px;top:32px;background:#fffa;border-radius:50%}
 #msg{position:fixed;top:30%;width:100%;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;pointer-events:none}
-#panel{position:fixed;inset:8% 6%;background:var(--panel);border:2px solid var(--gold);border-radius:14px;padding:14px;overflow:auto;display:none;z-index:3}
-#panel button{display:block;margin:6px 0;width:100%;text-align:left}#panel canvas{width:min(100%,70vh);margin:auto}
+#panel{position:fixed;inset:2% 2%;background:var(--panel);border:2px solid var(--gold);border-radius:14px;padding:14px;overflow:auto;display:none;z-index:3}#panel.map-open{inset:1%;padding:12px}
+#panel button{display:block;margin:6px 0;width:100%;text-align:left}#panel canvas{display:block;width:min(100%,78vh);height:auto;max-height:78vh;margin:8px auto}.mapLegend{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;max-width:900px;margin:12px auto 4px;padding:12px;background:#10252acc;border:1px solid #d5aa55;border-radius:10px}.mapLegend span{white-space:nowrap;font-size:13px}.mapLegend b{font-size:16px;margin-right:5px}
 #menu{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px))}
 #fs{position:fixed;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top,0px))}
 #panel .tabs button{display:inline-block;width:auto;margin:0 4px 6px 0}#panel .tabs .on{background:var(--gold);color:#14262b}
@@ -38,10 +38,10 @@ const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=do
 
 async function game(){
   const { createForest, createLandmarks } = await import("./models.js?v=3");
-  const { createGroundSpots } = await import("./world.js?v=2");
+  const { createGroundSpots } = await import("./world.js?v=3");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
-const scene=new T.Scene();scene.background=new T.Color(0x9cc4d8);
+const scene=new T.Scene();
 scene.fog=new T.Fog(0x9cc4d8,80,550);
 const cam=new T.PerspectiveCamera(65,1,.1,900);
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
@@ -110,7 +110,7 @@ const tl = trees.map(t => t.p);
 
 const tparts = createForest(T, scene, trees, mat);
 createLandmarks(T, scene, H, mat);
-const wind={value:0},windMaterials=[],sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.uniforms.playerPos={value:new T.Vector3()};s.vertexShader='uniform float t;uniform vec3 playerPos;\\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvec3 plantWorld=(instanceMatrix*vec4(position,1.)).xyz;float nearPlayer=1.-smoothstep(0.,3.2,distance(plantWorld.xz,playerPos.xz));float bladeHeight=max(position.y,0.);transformed.x+=sin(t*2.+plantWorld.x*.18+plantWorld.z*.12)*.18*bladeHeight+(plantWorld.x-playerPos.x)*nearPlayer*.10*bladeHeight;transformed.z+=cos(t*1.7+plantWorld.z*.16)*.12*bladeHeight+(plantWorld.z-playerPos.z)*nearPlayer*.10*bladeHeight;');m.userData.shader=s};windMaterials.push(m);return m};
+const wind={value:0},sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(t*2.+instanceMatrix[3].x+instanceMatrix[3].z)*.25*max(position.y,0.);')};return m};
 // Gebogen graspol: meerdere smalle bladen in plaats van een kegel.
 const grassGeo=new T.BufferGeometry();
 const gv=[],gi=[];
@@ -242,8 +242,12 @@ const fog=new Set;function reveal(x,z,r){const a=(x+800)/20|0,b=(z+800)/20|0;for
 const base=document.createElement('canvas');base.width=base.height=400;{const g=base.getContext('2d');for(let i=0;i<200;i++)for(let j=0;j<200;j++){const X=i*8-800,Z=j*8-800,h=H(X,Z);g.fillStyle=h<0?'#2f7fa8':'#'+hcol(h,X,Z).toString(16).padStart(6,'0');g.fillRect(i*2,j*2,2,2)}}
 function drawMap(g,s,full){g.save();g.fillStyle='#222';g.fillRect(0,0,s,s);const k=full?s/1600:s/160;g.translate(s/2,s/2);g.scale(k,k);if(!full)g.translate(-P.x,-P.z);g.drawImage(base,-800,-800,1600,1600);
 g.fillStyle='#c9d2d8';for(let i=0;i<80;i++)for(let j=0;j<80;j++)if(!fog.has(i+','+j))g.fillRect(i*20-800,j*20-800,20.5,20.5);
-const dot=(x,z,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r/k,0,7);g.fill()};TW.forEach(t=>dot(t.x,t.z,t.on?'#08f':'#555'));
-g.fillStyle='#000';g.font=(11/k)+'px Verdana';places.forEach(p=>found.has(p[0])&&g.fillText(p[0],p[1],p[2]));if(Q){let{x,z}=target();if(!full){const d=hypot(x-P.x,z-P.z);if(d>68){x=P.x+(x-P.x)*68/d;z=P.z+(z-P.z)*68/d}}dot(x,z,'#fff',full?8:7);dot(x,z,'#f0f',full?6:5)}dot(P.x,P.z,'#e22',5);g.restore()}
+const dot=(x,z,c,r=4)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r/k,0,Math.PI*2);g.fill()};
+CP.forEach((p,i)=>{dot(p[0],p[1],'#f4c35d',8);g.fillStyle='#fff0c8';g.font=(13/k)+'px Verdana';g.fillText(i===0?'Koperstad':'Stad '+i,p[0]+10,p[1]-10)});
+TW.forEach(t=>{dot(t.x,t.z,t.on?'#55d9ff':'#8ca0aa',t.on?8:6);g.fillStyle='#b9eaff';g.font=(10/k)+'px Verdana';g.fillText('Toren',t.x+7,t.z-7)});
+places.forEach(p=>{dot(p[1],p[2],found.has(p[0])?'#65d58b':'#9aa7ad',found.has(p[0])?6:4);if(found.has(p[0])){g.fillStyle='#e8f4e8';g.font=(10/k)+'px Verdana';g.fillText(p[0],p[1]+7,p[2]+13)}});
+if(Q){let{x,z}=target();if(!full){const d=hypot(x-P.x,z-P.z);if(d>68){x=P.x+(x-P.x)*68/d;z=P.z+(z-P.z)*68/d}}dot(x,z,'#e77bff',10);dot(x,z,'#fff',5)}
+dot(P.x,P.z,'#ff5148',7);g.strokeStyle='#fff';g.lineWidth=2/k;g.beginPath();g.arc(P.x,P.z,12/k,0,Math.PI*2);g.stroke();g.restore()}
 function btn(l,fn){const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('panel').insertBefore(b,$('x'))}
 function warp(t){if(!canGo(t.x,t.z))return close();P.x=t.x;P.z=t.z+3;P.y=H(P.x,P.z)+.3;P.vy=0;P.climb=null;close();say('Geteleporteerd naar '+t.name)}
 function bigMap(){ov('map')}
@@ -447,7 +451,7 @@ const boot=new T.Group();scene.add(boot);box(0,.2,0,2,.5,3.6,0x8b5a2b,boot);box(
 const bootKnop=document.createElement('button');bootKnop.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);padding:10px 18px;font-weight:bold;display:none;z-index:5';document.body.appendChild(bootKnop);
 function vaar(){if(!S.boot||(!boating&&H(P.x,P.z)>-1.2))return;boating=!boating}
 bootKnop.onclick=vaar;addEventListener('keydown',e=>{if(e.code=='KeyV'&&!e.repeat)vaar()});
-function update(dt){time=(time+dt/300)%1;wind.value+=dt;for(const m of windMaterials)if(m.userData.shader)m.userData.shader.uniforms.playerPos.value.set(P.x,P.y,P.z);
+function update(dt){time=(time+dt/300)%1;wind.value+=dt;
 let mx=jx,my=-jy;if(K.KeyW||K.ArrowUp)my+=1;if(K.KeyS||K.ArrowDown)my-=1;if(K.KeyA||K.ArrowLeft)mx-=1;if(K.KeyD||K.ArrowRight)mx+=1;
 const len=max(1,hypot(mx,my));mx/=len;my/=len;const moving=hypot(mx,my)>.1;
 if(boating&&H(P.x,P.z)>-.8){boating=false;P.y=max(H(P.x,P.z),0)}const swim=!boating&&H(P.x,P.z)<-1.2&&P.y<-.8;const sprint=runT||K.ShiftLeft,spd=boating?16:swim?(G.vin?9:4):(sprint?12:6.5)*(G.laars?1.35:1)*(turboT>0?1.7:1);
@@ -491,7 +495,7 @@ reveal(P.x,P.z,2);for(const p of places)if(!found.has(p[0])&&hypot(p[1]-P.x,p[2]
 if(Q&&!Q.ret&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:15))finish();
 // contextknop
 gadgetStep(dt);if(Q){const t=target();beam.position.set(t.x,H(t.x,t.z)+30,t.z)}story(dt);cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
-if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,n.line||'Ik loop even een rondje door de stad.',max(0,n.p|0),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
+if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,'Ik loop even een rondje door de stad.',max(0,names.indexOf(n.name)),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
 if(!cur){const i=trees.findIndex(t=>t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<3);if(i>=0)cur={label:'HAKKEN',fn:()=>{P.atk=.4;chop(i,S.bijl?S.bijl*2:1)}}}
 if(!cur){const i=rk.findIndex(r=>r.hp>0&&hypot(r.p[0]-P.x,r.p[2]-P.z)<r.s+1.5);if(i>=0)cur={label:'STEEN HAKKEN',fn:()=>{const r=rk[i],q=S.bijl==2?3:1;P.atk=.4;S.r.steen+=q;say('+'+q+' steen');if(!--r.hp){rkM.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));rkM.instanceMatrix.needsUpdate=true}}}}
 if(!cur&&swim)cur={label:'DUIK'};
@@ -605,7 +609,7 @@ function ov(tab='over'){const tabs=[['over','Overzicht'],['story','Verhaal'],['i
 if(tab=='over')h+='<h3>'+percent()+'% voltooid</h3>'+bar(percent(),100)+'<p>Je bent in <b>'+region()+'</b>. Level '+level()+(level()<50?', nog '+(xpFor(level()+1)-xp)+' XP tot level '+(level()+1):'')+'.<br>Missie: <b>'+(Q?quest()[1]+(Q.ret?' (ga terug naar '+target().n+')':''):'geen')+'</b><br>Verhaaldoel: '+goal()+'</p>'+progress().map(([n,a,m])=>n+': '+a+'/'+m+bar(a,m)).join('')+'<p>Klusjes gedaan: '+S.chores+'</p>';
 if(tab=='story')h+=story2()+'<h3>Laatste voltooide missies</h3><p>'+(S.log.slice(-10).reverse().join('<br>')||'nog geen')+'</p>';
 if(tab=='inv')h+='<p>Munten '+P.coins+', hout '+P.wood+', steen '+S.r.steen+', ijzer '+S.r.ijzer+', koper '+S.r.koper+', kristal '+S.r.kristal+', diamant '+S.r.diamant+', erts '+erts+', levensdrank '+drank+'/5<br>Kleding: '+(Object.values(G).join('; ')||'geen')+'</p>';
-if(tab=='map')h+='<canvas width="600" height="600" id="bm"></canvas>';
+if(tab=='map')h+='<h2>Wereldkaart</h2><p>Ontdek steden, torens, missies en bijzondere plekken. Je huidige positie staat rood aangegeven.</p><canvas width="820" height="820" id="bm"></canvas><div class="mapLegend"><span><b style="color:#ff5148">●</b> Jij bent hier</span><span><b style="color:#f4c35d">◆</b> Stad of dorp</span><span><b style="color:#55d9ff">▲</b> Activeertoren</span><span><b style="color:#e77bff">★</b> Missie / doel</span><span><b style="color:#65d58b">●</b> Ontdekte locatie</span><span><b style="color:#aab8c2">◌</b> Nog onbekend gebied</span></div>';
 panel(h);$('panel').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ov(b.dataset.t));
 const head=t=>{const e=document.createElement('h3');e.textContent=t;$('panel').insertBefore(e,$('x'))};
 if(tab=='inv'){head('Harnas');[null,...S.arm].forEach(k=>btn((k?AR[k][0]+': '+AR[k][2]:'Geen harnas')+(S.wear==k?' (aan)':''),()=>{S.wear=k;save();ov('inv')}));
@@ -614,7 +618,7 @@ owned.filter(i=>!tas.includes(i)).forEach(i=>btn('In de opslag: '+W[i][0],()=>sa
 head('Gadgets (toets 4, 5, 6)');for(const k in GD){const p=document.createElement('p'),n=S.slots.indexOf(k);p.innerHTML='<b>'+GD[k][0]+'</b>'+(n>=0?' (op toets '+(n+4)+')':'')+'<br>'+GD[k][3]+(owns(k)?'':'<br><i>Nog niet in bezit: koop bij een gadgetkist</i>');$('panel').insertBefore(p,$('x'));
 if(owns(k)){const row=document.createElement('div');row.className='tabs';[0,1,2].forEach(j=>{const b=document.createElement('button');b.textContent='Zet op '+(j+4);if(n==j)b.className='on';b.onclick=()=>{if(n>=0)S.slots[n]=S.slots[j];S.slots[j]=k;ov('inv');save()};row.appendChild(b)});$('panel').insertBefore(row,$('x'))}}
 if(drank)btn('Levensdrank drinken',()=>{drank--;P.hp=P.max;ov('inv')})}
-if(tab=='map'){drawMap($('bm').getContext('2d'),600,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}
+if(tab=='map'){$('panel').classList.add('map-open');drawMap($('bm').getContext('2d'),820,true);tps.filter(t=>t.on).forEach(t=>btn('Teleporteer naar '+t.name,()=>warp(t)))}else $('panel').classList.remove('map-open');
 if(tab=='game'){btn('Verder spelen',close);btn('Spel opslaan',()=>{const ok=save();close();say(ok?'Spel opgeslagen':'Opslaan lukt niet in deze browser')});btn('Laatst opgeslagen spel laden',()=>{noSave=true;location.reload()});btn('Uitleg en besturing',intro);btn('Nieuw spel',()=>list('Echt opnieuw beginnen? Je opgeslagen spel wordt gewist.',[['Ja, nieuw spel',()=>{noSave=true;try{localStorage.removeItem('copperfall')}catch(e){}location.reload()}],['Nee, terug',()=>ov('game')]]))}}
 const price={hout:2,steen:3,ijzer:6,koper:8,kristal:20,diamant:40};
 function wissel(){shopS('Wisselkantoor. '+Object.keys(price).map(k=>have(k)+' '+k).join(', '),Object.entries(price).flatMap(([k,p])=>[['Verkoop 5 '+k+' voor '+p*5+' munten',0,()=>{if(pay({[k]:5})){P.coins+=p*5;wissel()}}],['Koop 5 '+k,p*10,()=>{add(k,5);wissel()}]]))}
@@ -730,7 +734,7 @@ const lamp=new T.MeshBasicMaterial({color:0xfff0b0});CP.forEach(([x,z])=>{for(co
 sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:3072,touch?1024:3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
 function mooi(dt){const ar=AR[S.wear];vest.visible=helm.visible=!!ar;if(ar)vest.material=helm.material=mat(ar[5]);turboT-=dt;schildT-=dt;bol.visible=schildT>0;bol.position.set(P.x,P.y+1.1,P.z);
 const a=(time-.25)*2*PI,h=sin(a);sun.target.position.set(P.x,P.y,P.z);sun.position.set(P.x+cos(a)*90,P.y+max(.15,h)*90,P.z+36);
-zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));scene.background.setRGB(.055+.48*d,.085+.62*d,.16+.72*d);scene.fog.color.copy(scene.background);
+zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));
 mat(0x9fd8e8).emissive.setHex(h<.05?0xb07820:0x000000);lamp.color.setHex(h<.05?0xfff0b0:0x8a8a80)}
 // ---- harnassen: naam, prijs, uitleg, bescherming monsters, bescherming schimmen, kleur
 const AR={leer:['Leren vest',0,'20% minder schade van monsters',.2,.2,0x8b5a2b],
