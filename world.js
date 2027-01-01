@@ -4,7 +4,7 @@ export function createGroundSpots(count, radius, heightAt, flats) {
   const cells = new Map();
   let attempts = 0;
   const maxAttempts = count * 120;
-  const cellSize = 2.8;
+  const cellSize = count > 5000 ? 1.15 : count > 1000 ? 1.8 : 2.8;
 
   while (spots.length < count && attempts < maxAttempts) {
     attempts++;
