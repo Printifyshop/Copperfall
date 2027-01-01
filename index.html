@@ -38,10 +38,10 @@ const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=do
 
 async function game(){
   const { createForest, createLandmarks } = await import("./models.js?v=3");
-  const { createGroundSpots } = await import("./world.js");
+  const { createGroundSpots } = await import("./world.js?v=2");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
-const scene=new T.Scene();
+const scene=new T.Scene();scene.background=new T.Color(0x9cc4d8);
 scene.fog=new T.Fog(0x9cc4d8,80,550);
 const cam=new T.PerspectiveCamera(65,1,.1,900);
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
@@ -110,7 +110,7 @@ const tl = trees.map(t => t.p);
 
 const tparts = createForest(T, scene, trees, mat);
 createLandmarks(T, scene, H, mat);
-const wind={value:0},sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(t*2.+instanceMatrix[3].x+instanceMatrix[3].z)*.25*max(position.y,0.);')};return m};
+const wind={value:0},windMaterials=[],sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.uniforms.playerPos={value:new T.Vector3()};s.vertexShader='uniform float t;uniform vec3 playerPos;\\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvec3 plantWorld=(instanceMatrix*vec4(position,1.)).xyz;float nearPlayer=1.-smoothstep(0.,3.2,distance(plantWorld.xz,playerPos.xz));float bladeHeight=max(position.y,0.);transformed.x+=sin(t*2.+plantWorld.x*.18+plantWorld.z*.12)*.18*bladeHeight+(plantWorld.x-playerPos.x)*nearPlayer*.10*bladeHeight;transformed.z+=cos(t*1.7+plantWorld.z*.16)*.12*bladeHeight+(plantWorld.z-playerPos.z)*nearPlayer*.10*bladeHeight;');m.userData.shader=s};windMaterials.push(m);return m};
 // Gebogen graspol: meerdere smalle bladen in plaats van een kegel.
 const grassGeo=new T.BufferGeometry();
 const gv=[],gi=[];
@@ -447,7 +447,7 @@ const boot=new T.Group();scene.add(boot);box(0,.2,0,2,.5,3.6,0x8b5a2b,boot);box(
 const bootKnop=document.createElement('button');bootKnop.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);padding:10px 18px;font-weight:bold;display:none;z-index:5';document.body.appendChild(bootKnop);
 function vaar(){if(!S.boot||(!boating&&H(P.x,P.z)>-1.2))return;boating=!boating}
 bootKnop.onclick=vaar;addEventListener('keydown',e=>{if(e.code=='KeyV'&&!e.repeat)vaar()});
-function update(dt){time=(time+dt/300)%1;wind.value+=dt;
+function update(dt){time=(time+dt/300)%1;wind.value+=dt;for(const m of windMaterials)if(m.userData.shader)m.userData.shader.uniforms.playerPos.value.set(P.x,P.y,P.z);
 let mx=jx,my=-jy;if(K.KeyW||K.ArrowUp)my+=1;if(K.KeyS||K.ArrowDown)my-=1;if(K.KeyA||K.ArrowLeft)mx-=1;if(K.KeyD||K.ArrowRight)mx+=1;
 const len=max(1,hypot(mx,my));mx/=len;my/=len;const moving=hypot(mx,my)>.1;
 if(boating&&H(P.x,P.z)>-.8){boating=false;P.y=max(H(P.x,P.z),0)}const swim=!boating&&H(P.x,P.z)<-1.2&&P.y<-.8;const sprint=runT||K.ShiftLeft,spd=boating?16:swim?(G.vin?9:4):(sprint?12:6.5)*(G.laars?1.35:1)*(turboT>0?1.7:1);
@@ -730,7 +730,7 @@ const lamp=new T.MeshBasicMaterial({color:0xfff0b0});CP.forEach(([x,z])=>{for(co
 sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:3072,touch?1024:3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
 function mooi(dt){const ar=AR[S.wear];vest.visible=helm.visible=!!ar;if(ar)vest.material=helm.material=mat(ar[5]);turboT-=dt;schildT-=dt;bol.visible=schildT>0;bol.position.set(P.x,P.y+1.1,P.z);
 const a=(time-.25)*2*PI,h=sin(a);sun.target.position.set(P.x,P.y,P.z);sun.position.set(P.x+cos(a)*90,P.y+max(.15,h)*90,P.z+36);
-zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));
+zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));scene.background.setRGB(.055+.48*d,.085+.62*d,.16+.72*d);scene.fog.color.copy(scene.background);
 mat(0x9fd8e8).emissive.setHex(h<.05?0xb07820:0x000000);lamp.color.setHex(h<.05?0xfff0b0:0x8a8a80)}
 // ---- harnassen: naam, prijs, uitleg, bescherming monsters, bescherming schimmen, kleur
 const AR={leer:['Leren vest',0,'20% minder schade van monsters',.2,.2,0x8b5a2b],
