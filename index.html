@@ -200,8 +200,23 @@ function bigMap(){ov('map')}
 
 // Personage
 const hero=new T.Group();scene.add(hero);const body=new T.Group();hero.add(body);
-box(0,1.25,0,.7,.85,.4,0x2f6f6a,body);box(0,1.95,0,.45,.45,.45,0xe2ae84,body);box(0,2.2,-.04,.52,.16,.52,0x8a3b24,body);
-function limb(x,y,c,l,par){const g=new T.Group();g.position.set(x,y,0);box(0,-l/2,0,.24,l,.26,c,g);par.add(g);return g}
+// Rondere, organische vormen in plaats van kubussen voor het hoofd en bovenlichaam.
+function roundedPart(geo,color,x,y,z,sx,sy,sz,parent=body){
+ const mesh=new T.Mesh(geo,mat(color));mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh;
+}
+roundedPart(new T.SphereGeometry(1,20,16),0x2f6f6a,0,1.32,0,.43,.58,.29);
+roundedPart(new T.SphereGeometry(1,20,16),0xe2ae84,0,2.02,0,.27,.31,.27);
+// Haar en eenvoudige tuniekdetails.
+roundedPart(new T.SphereGeometry(1,16,12),0x59351f,0,.2+2.18,0,.29,.16,.29);
+roundedPart(new T.SphereGeometry(1,12,10),0xd9c08a,0,.0+1.35,.285,.12,.12,.055);
+function limb(x,y,c,l,par){
+ const g=new T.Group();g.position.set(x,y,0);
+ const radius=.13;
+ const mesh=new T.Mesh(new T.CylinderGeometry(radius*.82,radius,l,12),mat(c));
+ mesh.position.y=-l/2;g.add(mesh);
+ const joint=new T.Mesh(new T.SphereGeometry(radius,12,10),mat(c));joint.position.y=-l;g.add(joint);
+ par.add(g);return g;
+}
 const legL=limb(-.2,.85,0x4a3a2c,.85,body),legR=limb(.2,.85,0x4a3a2c,.85,body),armL=limb(-.48,1.62,0x2f6f6a,.75,body),armR=limb(.48,1.62,0x2f6f6a,.75,body);
 const spear=box(0,-.7,.5,.08,.08,1.9,0xd9c08a,armR);
 const wing=box(0,2.7,0,3.2,.08,1,0xc9483b,hero);
@@ -414,7 +429,11 @@ $('ctx').style.visibility=cur?'visible':'hidden';if(cur)$('ctx').textContent=cur
 // lucht en camera
 const sunH=sin((time-.25)*2*PI),day=max(0,min(1,sunH*2+.3));
 const sky=new T.Color(0x0a1230).lerp(new T.Color(0x9cc4d8),day);if(abs(sunH)<.25)sky.lerp(new T.Color(0xe8915a),(.25-abs(sunH))*2.5);
-if(cam.position.y<0)sky.set(0x17506b);if(P.z<-1500)sky.set(0x6fb8f0);scene.fog.far=P.z<-1500?650:cam.position.y<0?70:320+250*day;
+if(cam.position.y<0)sky.set(0x17506b);if(P.z<-1500)sky.set(0x6fb8f0);
+// Gebruik dezelfde berekende kleur ook echt als achtergrond en mistkleur.
+scene.background=sky;
+scene.fog.color.copy(sky);
+scene.fog.far=P.z<-1500?650:cam.position.y<0?70:320+250*day;
 sun.intensity=.1+day*.8;hemi.intensity=.25+day*.5;sun.position.set(cos((time-.25)*2*PI),sunH,.4);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);
 const hx=P.x,hy=P.y+2,hz=P.z,dx=sin(P.yaw)*cos(pitch),dy=sin(pitch),dz=cos(P.yaw)*cos(pitch);let dist=.5;
 while(dist<9){const x=hx+dx*(dist+.3),yy=hy+dy*(dist+.3),z=hz+dz*(dist+.3);if(yy<H(x,z)+.3||cols.some(b=>!b.off&&x>b.x0&&x<b.x1&&yy>b.y0&&yy<b.y1&&z>b.z0&&z<b.z1))break;dist+=.3}
