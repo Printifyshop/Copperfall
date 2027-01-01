@@ -38,7 +38,7 @@ const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=do
 
 async function game(){
   const { createForest, createLandmarks } = await import("./models.js?v=3");
-  const { createGroundSpots } = await import("./world.js?v=3");
+  const { createGroundSpots } = await import("./world.js?v=4");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
 const scene=new T.Scene();
@@ -212,9 +212,7 @@ box(0,4.6,0,4,1.2,4,0x8a857a);box(0,6.5,0,1,3,1,0xe0a84a);
 const towers=[['Ochtendpiek',-40,-45],['Ruïnewacht',150,-160],['Meerzicht',-200,160],['Oostkaap',200,170],['Noordkroon',20,-250]];
 function ladder(x,z,base,top,ex,ez){for(let h=base;h<top;h+=.5)box(x,h,z,1,.1,.12,0xf2c14e);box(x-.5,(base+top)/2,z,.1,top-base,.1,0x5a3820);box(x+.5,(base+top)/2,z,.1,top-base,.1,0x5a3820);const L={x,z,base,top,ex,ez};ladders.push(L);act(x,base,z,2,'KLIM',()=>{P.climb=L;P.x=x;P.z=z+.4;P.face=PI})}
 function tower(x,z,name,h=20){const b=H(x,z);for(const a of[-2.6,2.6])for(const c of[-2.6,2.6])solid(x+a,b+h/2,z+c,.5,h,.5,0x6b4a2b);solid(x,b+h,z,7,.5,7,0x9a7448);ladder(x,z+3.7,b,b+h+.3,x,z+2.5);
-for(const yy of[3,h*.55,h-1]){const ring=new T.Mesh(new T.TorusGeometry(3.35,.13,8,32),mat(0xb87333));ring.rotation.x=PI/2;ring.position.set(x,b+yy,z);scene.add(ring)}
-const orb=new T.Mesh(new T.OctahedronGeometry(1.05,1),new T.MeshStandardMaterial({color:0x9cefff,emissive:0x35bde8,emissiveIntensity:1.6,metalness:.25,roughness:.2}));orb.position.set(x,b+h+2,z);scene.add(orb);const glow=new T.PointLight(0x54dfff,1.8,34);glow.position.copy(orb.position);scene.add(glow);
-if(name){const t={x,z,name,on:false,orb,glow};act(x,b+h,z,2.5,'ACTIVEREN',()=>{if(t.on)return say(name+' is al actief');t.on=true;orb.material.emissive.setHex(0x55ffb0);orb.material.color.setHex(0xc5ffe0);glow.color.setHex(0x55ffb0);glow.intensity=3;reveal(x,z,9);P.coins+=20;gain(40);say(name+' geactiveerd: kaart onthuld, +20 munten')});return t}}
+if(name){const orb=box(x,b+h+2,z,1,1,1,0x888888);const t={x,z,name,on:false,orb};act(x,b+h,z,2.5,'ACTIVEREN',()=>{if(t.on)return say(name+' is al actief');t.on=true;orb.material=new T.MeshBasicMaterial({color:0x6ff5ff});reveal(x,z,9);P.coins+=20;gain(40);say(name+' geactiveerd: kaart onthuld, +20 munten')});return t}}
 const TW=towers.map(t=>tower(t[1],t[2],t[0]));
 // klimrots, ruïne, grot
 const ky=H(-55,35);solid(-55,ky+6,35,8,12,8,0x80776a);ladder(-55,39.3,ky,ky+12.2,-55,37.5);
@@ -362,28 +360,8 @@ panel('<h2>★ Missie voltooid ★</h2><p><b>'+q[1]+'</b></p>'+(who?'<p>'+who+':
 $('x').textContent='Verder';if(n)btn('Volgende missie aannemen',()=>{startQ(i);close();say('Missie gestart: volg de roze lichtstraal');save()});save()}
 function missions(c){if(c!=null&&handIn('bord'+c))return;list((c==null?'Alle missies':'Missies in '+CN[c])+', jij bent level '+level(),QS.map((q,i)=>[q,i]).filter(a=>!a[0][10]&&(c==null||a[0][0]==c)).sort((a,b)=>a[0][8]-b[0][8]).map(([q,i])=>[(Q&&Q.i==i?'▶ Bezig: ':done.includes(i)?'✓ ':level()<q[8]?'🔒 ':'')+q[1]+' '+'★'.repeat(q[6]<100?1:q[6]<200?2:3)+' ('+CN[q[0]]+', level '+q[8]+')'+(q[3]?', versla '+q[3]+'x '+MT[q[2]][0]:', bezorgen')+(q[9]!=null?' + de baas':'')+': '+(done.includes(i)?q[6]/2|0:q[6])+' XP, '+q[7]+' munten',()=>{if(level()<q[8])return say('Je hebt level '+q[8]+' nodig');if(Q&&Q.i==i)return close();startQ(i);close();say('Missie gestart: volg de roze lichtstraal')}]));if(Q&&(Q.d||QS[Q.i][10]))btn('▶ Bezig: '+quest()[1],close);if(Q)btn('Huidige missie stoppen',()=>{clearQ();close()})}
 $('mis').onclick=()=>missions();
-// Rode Zaal: oude raadskamer, met een verhaalreden en een NPC die de missie uitlegt.
-{const x=-60,z=-100,c=0x80614f,y=H(x,z);
-solid(x,y+3,z-10,22,6,1,c);for(const q of[-1,1]){solid(x+q*11,y+3,z,1,6,20,c);solid(x+q*7,y+3,z+10,8,6,1,c)}
-box(x,y+.06,z,20,.1,19,0x51483e);
-for(const q of[-1,1]){const light=new T.PointLight(0xff6a32,.8,13);light.position.set(x+q*7,y+4.5,z-3);scene.add(light);const flame=new T.Mesh(new T.SphereGeometry(.22,10,8),new T.MeshBasicMaterial({color:0xff9a4a}));flame.position.copy(light.position);scene.add(flame)}
-const seal=new T.Mesh(new T.TorusGeometry(2.1,.22,10,36),new T.MeshStandardMaterial({color:0xb87333,metalness:.7,roughness:.3,emissive:0x612817,emissiveIntensity:.35}));seal.position.set(x,y+2.5,z);scene.add(seal);
-const archivist=folk(x+2,z+14,0x7d3430),archivistName='Archivaris Mara';npcs.push({g:archivist,x:x+2,z:z+14,hx:x+2,hz:z+14,p:2,name:archivistName,line:'De Rode Zaal was de vergaderkamer van de vijf raadsheren.',homeX:x+2,homeZ:z+14,phase:1.4});
-act(x+2,y,z+14,3,'ARCHIVARIS MARA',()=>list('Archivaris Mara: De Rode Zaal werd bewaakt door een roedel. Daarachter ligt een steen met het zegel van de oude raad.',[['Missie starten: De Rode Zaal',()=>{if(level()<8)return say('Je hebt level 8 nodig.');startQ(15);close();say('De Rode Zaal: volg de lichtstraal naar de bewakers.')}],['Meer vertellen',()=>list('Mara: De rode stenen markeren de plaats waar de vijf steden ooit één besluit namen. De bewakers zijn teruggekeerd sinds de Koperen Kroon verdween.',[['Terug',close]])]]));
-places.push(['Rode Zaal',x,z])}
-
-// Rivierbuurt: een kleine aanlegplaats aan de bestaande rivier, met een brug en markt.
-{
- const z=120,cx=riverX(z),bankY=H(cx-32,z);
- for(let i=0;i<13;i++){const x=cx-31+i*5;solid(x,bankY+1.1,z,4.8,.35,4.2,0x89613d)}
- for(const side of[-1,1]){solid(cx,bankY+2.2,z+side*2.1,66,.22,.22,0x5b3b29);for(let i=0;i<9;i++)solid(cx-30+i*7,bankY+1.65,z+side*2.1,.18,1.1,.18,0xb87333)}
- for(const side of[-1,1]){const lx=cx+side*34;solid(lx,bankY+1,z,1,2.5,1,0x68472f);const light=new T.PointLight(0xffd18a,.75,16);light.position.set(lx,bankY+3,z);scene.add(light);const lamp=new T.Mesh(new T.SphereGeometry(.22,10,8),new T.MeshBasicMaterial({color:0xffd18a}));lamp.position.copy(light.position);scene.add(lamp)}
- house(cx-38,z-14,8,7,0xc7b18b,'Rivierherberg');house(cx+38,z-14,8,7,0xb98f68,'Vishandel');
- for(let i=0;i<4;i++){const x=cx-22+i*14,zz=z+28;box(x,H(x,zz)+2.4,zz,5,.25,3,[0x9c4a3c,0xe0a84a,0x3f7890,0x658b4b][i]);box(x,H(x,zz)+1.2,zz,4.6,2.4,.12,0x68472f)}
- for(let i=0;i<3;i++){const x=cx-12+i*12,zz=z+6,g=folk(x,zz,[0x3f7890,0x9c4a3c,0x658b4b][i]),namesHere=['Mira de visser','Tobias de brugwachter','Evi de kruidenier'];npcs.push({g,x,z:zz,hx:x,hz:zz,p:i,name:namesHere[i],line:['De rivier brengt elke ochtend verse vis.','Ik houd de brug vrij voor karren en reizigers.','Zoek kruiden langs de oever; niet alles wat groeit is eetbaar.'][i],homeX:x,homeZ:zz,phase:i*2});act(x,H(x,zz),zz,2.8,'PRATEN',()=>chat(namesHere[i],['Ik verkoop vis en hoor veel verhalen van schippers.','De brug verbindt de markt met de oude handelsweg.','Mijn kruiden komen uit het bos aan de zuidkant.'][i],i,'n:'+namesHere[i],0))}
- places.push(['Rivierbuurt',cx,z])
-}
-
+// Rode Zaal
+{const x=-60,z=-100,c=0x9c2b22;solid(x,8.5,z-10,22,6,1,c);for(const q of[-1,1]){solid(x+q*11,8.5,z,1,6,20,c);solid(x+q*7,8.5,z+10,8,6,1,c)}box(x,6.05,z,20,.1,19,0x5c1812);places.push(['Rode Zaal',x,z])}
 // Praten
 const TIPS=['Schimmen raak je alleen goed met een boog of de Zonnespeer.','Rotsgolems hebben een harde huid. Neem een zwaar wapen mee.','Zonder woestijnmantel is de hitte in het oosten gevaarlijk.','In het ijsland heb je een bontjas nodig.','In de Galmgrot ligt een kist met munten.','De Rode Zaal ten noordwesten van het dorp wordt bewaakt door wolven. En er zit nog iets ergers.','Met erts, hout en munten verbeter je je wapen op de werkbank.','Past een wapen niet in je tas? Kijk in de blauwe opslagkist.'];
 function chat(name,work,tip,id,reg){if(handIn(id))return;const again=()=>chat(name,work,tip,id,reg),say2=t=>list(name+': '+t,[['Nog iets vragen',again]]);list(name+': Hé, hallo!',[['Heb je een opdracht voor mij?',()=>offer(id,name,reg,again)],['Hé, hoe gaat het?',()=>say2(['Goed hoor, dank je. En met jou?','Druk, maar ik klaag niet.','Beter nu de monsters wat rustiger zijn.'][R()*3|0])],['Wat ben je aan het doen?',()=>say2(work)],['Weet jij nog iets?',()=>say2(TIPS[tip++%TIPS.length])]])}
@@ -417,7 +395,7 @@ const talk=['Verbeter je wapen op de werkbank op het plein.','Monsters laten ert
 function city(name,x,z,c,a,b){const y=H(x,z);for(const s of[-55,55]){solid(x+s,y+4.5,z,2,9,110,c);for(const q of[-30.5,30.5])solid(x+q,y+4.5,z+s,49,9,2,c);for(const q of[-7,7])solid(x+q,y+7,z+s,4,14,4,c);box(x,y+10,z+s,10,2,2,c);const g=solid(x,y+4.5,z+s,10,9,.5,0x4a3524);g.off=true;g.m.visible=false;act(x,y,z+s,5,()=>g.off?'POORT DICHT':'OPEN POORT',()=>{g.off=!g.off;g.m.visible=!g.off})}
 [[-30,-28,a],[30,-28,b],[-30,18,null],[30,18,null]].forEach(([dx,dz,s],i)=>{const hy=house(x+dx,z+dz,11,9,[0xe6d6ad,0xc9b9a0,0xb8c4a8,0xd4b08c][i],s?s[0]:'');if(s)act(x+dx-1,hy,z+dz-2,3,'WINKEL',()=>sell(s[0],s[1]));else bed(x+dx-3,hy,z+dz-2)});
 bench(x+9,z);portal(name,x,z,false);for(const q of[-16,16]){box(x+q,y+1,z+12,4,1,2,0x8b6a45);box(x+q,y+3,z+12,4.6,.3,2.6,0xc9483b)}
-for(let i=0;i<10;i++){const hx=x+(R()-.5)*60,hz=z+(R()-.5)*14,k=[0x2f6f6a,0x9c4a3c,0x55508a,0xc08a35][i%4],g=folk(hx,hz,k);npcs.push({g,x:hx,z:hz,hx,hz,p:R()*7,name:names[i%8],line:talk[(i+npcs.length)%6],homeX:hx,homeZ:hz,phase:R()*6.28})}}
+for(let i=0;i<10;i++){const g=new T.Group(),k=[0x2f6f6a,0x9c4a3c,0x55508a,0xc08a35][i%4];box(0,1.1,0,.7,1,.4,k,g);box(0,1.85,0,.45,.45,.45,0xc99572,g);for(const q of[-.18,.18])box(q,.3,0,.22,.65,.25,0x4a3a2c,g);scene.add(g);const hx=x+(R()-.5)*60,hz=z+(R()-.5)*14;npcs.push({g,x:hx,z:hz,hx,hz,p:R()*7,name:names[i%8],line:talk[(i+npcs.length)%6]})}
 places.push([name,x,z])}
 portal('Zonnehave',7,9,true);bench(-7,9);
 city('Goudpoort',550,0,0xc99c5c,['Karavaanmarkt',['mantel','laars']],['Zeilmaker',['cape']]);
@@ -544,7 +522,7 @@ const i=S.cap.findIndex(a=>!a);if(i>=0){const need=[1,4,7,10,13][i];return level
 function meester(){if(handIn('meester'))return;if(S.crown){S.end=1;save();return talkS('De Kroon is terug. Bij de opsplitsing wilde niemand delen: vijf raadsheren eisten elk een stad op, en ik verborg de Kroon in het paleis zodat geen van hen alleen kon heersen. Nu heb jij de vijf steden weer verbonden. <b>Je hebt Copperfall uitgespeeld!</b>')}
 if(!S.stok){S.stok=1;save();return talkS('Copperfall was ooit één koninkrijk, bestuurd vanuit de Koperstad. Ik was erbij toen het werd opgesplitst en de Koperen Kroon verdween. Neem deze <b>Overneemstok</b>. Versla het vijandige kamp in een stad en activeer de zuil. Begin hier, ten zuiden van het dorpsplein.')}
 talkS(goal()+'.<br>Koop een bijl bij de gadgetkist of maak er een op de werkbank. Met een bijl hak je steen, ijzer, koper en kristal.'+(caps()>=3&&S.stok<2?' Voor Rijpburg en Havenstad moet je de stok upgraden op een werkbank.':''))}
-function folk(x,z,c){const g=new T.Group();const skin=mat(0xc99572),cloth=mat(c),leather=mat(0x49352b);const torso=new T.Mesh(new T.SphereGeometry(1,18,14),cloth);torso.scale.set(.36,.66,.27);torso.position.y=1.22;g.add(torso);const head=new T.Mesh(new T.SphereGeometry(.235,18,14),skin);head.position.y=1.98;g.add(head);const hair=new T.Mesh(new T.SphereGeometry(.245,14,10,0,Math.PI*2,0,Math.PI*.52),mat(0x4b3023));hair.position.y=2.08;g.add(hair);const nose=new T.Mesh(new T.SphereGeometry(.055,8,8),skin);nose.position.set(0,1.97,.225);g.add(nose);for(const side of[-1,1]){const eye=new T.Mesh(new T.SphereGeometry(.027,8,8),mat(0x282522));eye.position.set(side*.085,2.015,.213);g.add(eye);const leg=new T.Mesh(new T.CylinderGeometry(.105,.13,.62,10),leather);leg.position.set(side*.16,.39,0);g.add(leg);const boot=new T.Mesh(new T.SphereGeometry(.13,10,8),mat(0x30251f));boot.scale.set(1,.55,1.45);boot.position.set(side*.16,.12,.07);g.add(boot);const arm=new T.Mesh(new T.CylinderGeometry(.09,.12,.58,10),cloth);arm.position.set(side*.43,1.25,0);arm.rotation.z=side*-.12;g.add(arm);const hand=new T.Mesh(new T.SphereGeometry(.09,10,8),skin);hand.position.set(side*.45,.94,.015);g.add(hand)}const belt=new T.Mesh(new T.TorusGeometry(.29,.045,6,18),mat(0x9b713d));belt.rotation.x=PI/2;belt.position.y=1.03;g.add(belt);g.position.set(x,H(x,z),z);scene.add(g);return g}
+function folk(x,z,c){const g=new T.Group();box(0,1.1,0,.7,1,.4,c,g);box(0,1.85,0,.45,.45,.45,0xc99572,g);for(const q of[-.18,.18])box(q,.3,0,.22,.65,.25,0x4a3a2c,g);g.position.set(x,H(x,z),z);scene.add(g);return g}
 folk(1,13,0xd8d0c0).scale.set(1,1.1,1);box(1.6,H(1,13)+1.2,13,.1,2.4,.1,0xb87333);box(1,H(1,13)+1.6,13.25,.3,.6,.1,0xeeeeee);act(1,H(1,13),13,2.6,'OUDE MAN',meester);mark('meester',1,H(1,13)+3,13);
 for(let i=0;i<5;i++){const x=-12+i*6,z=26;npcs.push({g:folk(x,z,0x55508a),x,z,hx:x,hz:z,p:i,name:['Iris','Joris','Fenna','Daan','Vera'][i],line:''})}
 const lines=['De oude man heeft de opsplitsing zelf gezien.','Zonder de Koperen Kroon vallen de steden uit elkaar.','Als vijf torens staan, opent de weg naar de Koperstad.','Sinds jij de zuil activeerde durven we weer naar buiten.','In het verloren paleis telt de volgorde: rechts, links, midden.'];
@@ -678,7 +656,7 @@ for(const k of marks){const i=QS.findIndex((q,i)=>q[10]===k.id&&!done.includes(i
 CP.forEach(([x,z],i)=>{const d=hypot(P.x-x,P.z-z);if(S.stok&&!S.cap[i]&&!camp[i]&&d<90){camp[i]=[];for(let k=0;k<3+i;k++){spawn([0,1,2,3,4][i],x-9+(k%4)*6,z+(i?38:42)+(k/4|0)*4);camp[i].push(mons[mons.length-1])}}});
 for(const g of[...camp,guard])if(g)for(const m of g)if(m.dead)m.dead=1e9;
 if(guard&&!S.boss&&guard.every(m=>m.dead)){S.boss=1;gain(500);say('De eindbaas is verslagen! De koperen ring leidt nu naar het paleis');save()}
-for(const n of npcs){const i=CP.findIndex((c,i)=>i&&hypot(n.hx-c[0],n.hz-c[1])<80);n.g.visible=i<0||!!S.cap[i];const phase=wind.value*.35+(n.phase||0);n.x=(n.homeX??n.hx)+Math.sin(phase)*1.15;n.z=(n.homeZ??n.hz)+Math.cos(phase*.8)*.8;n.g.position.set(n.x,H(n.x,n.z)+Math.sin(wind.value*2+(n.phase||0))*.025,n.z);n.g.rotation.y=Math.sin(phase*.6)*.18}
+for(const n of npcs){const i=CP.findIndex((c,i)=>i&&hypot(n.hx-c[0],n.hz-c[1])<80);n.g.visible=i<0||!!S.cap[i]}
 for(const n of nodes){n.t-=dt;n.m.visible=n.t<=0}
 const up=Math.sin(wind.value*2.5);spikes.forEach((m,i)=>{const on=Math.sin(wind.value*2.5+i*2)>.3;m.scale.y=on?1.6:.2;if(on&&abs(P.x-230)<8&&abs(P.z-m.position.z)<1.2&&P.y<7)P.hp-=(S.wear=='koper'?0:25)*dt});
 if(P.ground)S.fuel=S.jet==2?4:1.5}
