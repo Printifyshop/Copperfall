@@ -275,7 +275,7 @@ const mons=[],loot=[],arrows=[];
 // naam, hp, schade, snelheid, kleur, maat, xp, munten, vorm
 const MT=[['Blubber',4,6,2.5,0x55b86a,.8,10,8,'blob'],['Wolf',7,10,7,0x777a80,.9,18,12,'beest'],['Everzwijn',14,16,5,0x7a4a30,1.2,25,18,'beest'],['Spin',10,12,6,0x2b2230,1,22,15,'spin'],['Schorpioen',18,18,4.5,0xb0531f,1.1,32,22,'spin'],['Schim',12,14,4,0xbfe8ff,1.1,35,25,'geest'],['IJstrol',35,26,3,0x9fd4e8,1.8,60,40,'reus'],['Rotsgolem',45,30,2.4,0x6d665c,2,75,50,'reus'],['Vuurdraak',160,35,5,0xc0301f,3,300,300,'draak']];
 function spawn(t,x,z,quest){const d=MT[t],g=new T.Group(),m=new T.MeshLambertMaterial({color:d[4],transparent:d[8]=='geest',opacity:d[8]=='geest'?.6:1});
-const b=(x,y,z,w,h,l,own)=>{const o=box(x,y,z,w,h,l,0x221a22,g);if(!own)o.material=m;return o},v=d[8];let top=2.2;
+const b=(x,y,z,w,h,l,own)=>{const o=new T.Mesh(new T.SphereGeometry(1,14,10),own?mat(0x221a22):m);o.position.set(x,y,z);o.scale.set(w*.72,h*.72,l*.72);g.add(o);return o},v=d[8];let top=2.2;
 if(v=='blob'){b(0,.6,0,1.4,1.1,1.4);top=1.7}else if(v=='geest'){b(0,1.6,0,1,1.2,.8);b(0,.8,0,.6,.6,.5)}else if(v=='reus'){b(0,1.7,0,1.4,1.5,.9);b(0,2.8,.1,.8,.7,.7);for(const q of[-1,1]){b(q*.95,1.6,0,.4,1.6,.4);b(q*.4,.5,0,.5,1,.5)}top=3.5}
 else{b(0,.9,0,1.2,.8,1.8);b(0,1.4,1,.8,.7,.7);const n=v=='spin'?[-.7,-.25,.25,.7]:[-.6,.6];for(const q of[-.6,.6])for(const c of n)b(v=='spin'?q*1.5:q*.8,.3,c,v=='spin'?.7:.25,.6,.2,true);
 if(v=='draak')for(const q of[-1,1]){b(q*1.6,1.5,0,2,.1,1.2);b(q*.25,2,1,.15,.5,.15,true)}if(t==4)b(0,1.9,-.9,.25,1.4,.25,true);if(t==2)for(const q of[-.3,.3])box(q,1.2,1.45,.12,.12,.4,0xffffff,g)}
