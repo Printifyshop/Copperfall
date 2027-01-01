@@ -37,7 +37,7 @@ if(i>=u.length)return fail('Three.js kon niet laden. Controleer je internetverbi
 const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl')))return fail('WebGL is niet beschikbaar in deze browser. Zet hardwareversnelling aan of gebruik een andere browser.');game()}catch(e){fail('Start mislukt: '+e.message)}};s.onerror=()=>load(i+1);document.head.appendChild(s)}
 
 async function game(){
-  const { createForest } = await import("./models.js");
+  const { createForest, createLandmarks } = await import("./models.js");
   const { createGroundSpots } = await import("./world.js");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
@@ -93,15 +93,32 @@ const trees = spots(700, 700).map(p => ({
 const tl = trees.map(t => t.p);
 
 const tparts = createForest(T, scene, trees, mat);
+createLandmarks(T, scene, H, mat);
 const wind={value:0},sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(t*2.+instanceMatrix[3].x+instanceMatrix[3].z)*.25*max(position.y,0.);')};return m};
-const blade=new T.ConeGeometry(.12,.8,3);blade.translate(0,.4,0);
-inst(blade,sway(0x78a843),spots(12000,330),d=>{
-  d.rotation.y=R()*6;
-  d.scale.set(
-    0.7+R()*0.5,
-    0.7+R()*0.8,
-    0.7+R()*0.5
-  );
+// Gebogen graspol: meerdere smalle bladen in plaats van een kegel.
+const grassGeo=new T.BufferGeometry();
+const gv=[],gi=[];
+for(let bladeIndex=0;bladeIndex<4;bladeIndex++){
+  const angle=bladeIndex*Math.PI/2;
+  const bx=Math.cos(angle),bz=Math.sin(angle);
+  const base=gv.length/3;
+  for(let h=0;h<4;h++){
+    const t=h/3, bend=t*t*.22;
+    const width=.075*(1-t*.82);
+    const cx=bx*bend,cz=bz*bend;
+    gv.push(cx-bz*width,t*.9,cz+bx*width,cx+bz*width,t*.9,cz-bx*width);
+  }
+  for(let h=0;h<3;h++){
+    const p=base+h*2;
+    gi.push(p,p+1,p+2,p+1,p+3,p+2);
+  }
+}
+grassGeo.setAttribute('position',new T.Float32BufferAttribute(gv,3));
+grassGeo.setIndex(gi);
+grassGeo.computeVertexNormals();
+inst(grassGeo,sway(0x527f35),spots(18000,390),d=>{
+  d.rotation.y=R()*6.28;
+  d.scale.set(.8+R()*.7,.75+R()*.9,.8+R()*.7);
 });
 const fl=new T.OctahedronGeometry(.16);fl.translate(0,.55,0);
 for(const c of[0xffd23f,0xe8607a,0xf5f0ff])inst(fl,sway(c),spots(350,300),()=>{});
