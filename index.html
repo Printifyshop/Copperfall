@@ -36,16 +36,23 @@ function load(i){const u=['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/
 if(i>=u.length)return fail('Three.js kon niet laden. Controleer je internetverbinding en herlaad.');
 const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl')))return fail('WebGL is niet beschikbaar in deze browser. Zet hardwareversnelling aan of gebruik een andere browser.');game()}catch(e){fail('Start mislukt: '+e.message)}};s.onerror=()=>load(i+1);document.head.appendChild(s)}
 
-function game(){
+async function game(){
+  const { createForest } = await import("./models.js");
+  const { createGroundSpots } = await import("./world.js");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
-const scene=new T.Scene();scene.fog=new T.Fog(0x9cc4d8,60,330);
+const scene=new T.Scene();
+scene.fog=new T.Fog(0x9cc4d8,80,550);
 const cam=new T.PerspectiveCamera(65,1,.1,900);
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 const hemi=new T.HemisphereLight(0xcfe8ff,0x4a5a30,.7),sun=new T.DirectionalLight(0xfff0cc,.9);scene.add(hemi,sun);
 const sp=[];for(let i=0;i<900;i++){const a=R()*7,b=R()*1.5;sp.push(cos(a)*cos(b)*600,sin(b)*600,sin(a)*cos(b)*600)}
 const stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(sp,3)),new T.PointsMaterial({color:0xffffff,size:1.8,fog:false,transparent:true}));scene.add(stars);
-const M={},mat=c=>M[c]||(M[c]=new T.MeshLambertMaterial({color:c}));
+const M={},mat=c=>M[c]||(M[c]=new T.MeshStandardMaterial({
+  color:c,
+  roughness:0.82,
+  metalness:0.04
+}));
 const BG=new T.BoxGeometry(1,1,1);
 function box(x,y,z,w,h,d,c,par=scene){const m=new T.Mesh(BG,mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);par.add(m);return m}
 const cols=[];function solid(x,y,z,w,h,d,c){const m=box(x,y,z,w,h,d,c);const b={x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2,m};cols.push(b);return b}
@@ -64,22 +71,38 @@ const tg=new T.PlaneGeometry(1600,1600,360,360);tg.rotateX(-PI/2);const tp=tg.at
 const hcol=(y,x,z)=>y<.6?0xc2b280:x>370?0xdfba66:z<-370?0xeaf4fa:z>370?0x2c6428:x<-370?0xd8c98f:y>30?0xeef2f2:y>19?0x7d7468:0x5f8f3e;
 for(let i=0;i<tp.count;i++){const y=H(tp.getX(i),tp.getZ(i));tp.setY(i,y);col.setHex(hcol(y,tp.getX(i),tp.getZ(i))).offsetHSL(0,0,(R()-.5)*.05);tc.push(col.r,col.g,col.b)}
 tg.setAttribute('color',new T.Float32BufferAttribute(tc,3));tg.computeVertexNormals();
-scene.add(new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true})));
+scene.add(new T.Mesh(tg,new T.MeshStandardMaterial({
+  vertexColors:true,
+  roughness:0.95,
+  metalness:0
+})));
 const water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:0x2f7fa8,transparent:true,opacity:.72,side:2}));water.rotation.x=-PI/2;scene.add(water);
 
 // Planten (alleen boven water)
 const D=new T.Object3D();
-function spots(n,rad){const a=[];while(a.length<n){const x=(R()-.5)*rad,z=(R()-.5)*rad,y=H(x,z);if(y>.7&&y<24&&!flats.some(f=>hypot(x-f[0],z-f[1])<f[2]))a.push([x,y,z])}return a}
+function spots(n, rad) {
+  return createGroundSpots(n, rad, H, flats);
+}
 function inst(geo,m,list,fn){const o=new T.InstancedMesh(geo,m,list.length);list.forEach((p,i)=>{D.position.set(...p);D.rotation.set(0,0,0);D.scale.set(1,1,1);fn(D,i);D.updateMatrix();o.setMatrixAt(i,D.matrix)});o.frustumCulled=false;scene.add(o);return o}
-const trees=spots(700,700).map(p=>({p,s:.7+R()*.8,hp:3}));const tl=trees.map(t=>t.p);
-const part=(g,c,dx,dy,dz,rz=0,rx=0)=>{g.rotateZ(rz);g.rotateX(rx);g.translate(dx,dy,dz);const o=inst(g,mat(c),tl,(d,i)=>d.scale.setScalar(trees[i].s));return o};
-const tparts=[part(new T.CylinderGeometry(.3,.5,4,6),0x6b4a2b,0,2,0),
-part(new T.ConeGeometry(.22,1.8,4),0x6b4a2b,.7,.15,0,PI/2.3),part(new T.ConeGeometry(.22,1.8,4),0x6b4a2b,-.6,.15,.4,-PI/2.3),part(new T.ConeGeometry(.22,1.8,4),0x6b4a2b,0,.15,-.7,0,-PI/2.3),
-part(new T.CylinderGeometry(.08,.16,2.2,5),0x6b4a2b,.9,3.6,0,-.9),part(new T.CylinderGeometry(.08,.16,2,5),0x6b4a2b,-.8,3.2,0,.9),
-part(new T.IcosahedronGeometry(1.8,0),0x3f7a35,0,5,0),part(new T.IcosahedronGeometry(1.2,0),0x4f8c3c,1.7,4.3,0),part(new T.IcosahedronGeometry(1.1,0),0x356b30,-1.5,3.9,.3)];
+const trees = spots(700, 700).map(p => ({
+  p,
+  s: 0.7 + R() * 0.8,
+  hp: 3
+}));
+
+const tl = trees.map(t => t.p);
+
+const tparts = createForest(T, scene, trees, mat);
 const wind={value:0},sway=c=>{const m=new T.MeshLambertMaterial({color:c,side:2});m.onBeforeCompile=s=>{s.uniforms.t=wind;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(t*2.+instanceMatrix[3].x+instanceMatrix[3].z)*.25*max(position.y,0.);')};return m};
 const blade=new T.ConeGeometry(.12,.8,3);blade.translate(0,.4,0);
-inst(blade,sway(0x78a843),spots(9000,330),d=>{d.rotation.y=R()*6;d.scale.setScalar(.6+R())});
+inst(blade,sway(0x78a843),spots(12000,330),d=>{
+  d.rotation.y=R()*6;
+  d.scale.set(
+    0.7+R()*0.5,
+    0.7+R()*0.8,
+    0.7+R()*0.5
+  );
+});
 const fl=new T.OctahedronGeometry(.16);fl.translate(0,.55,0);
 for(const c of[0xffd23f,0xe8607a,0xf5f0ff])inst(fl,sway(c),spots(350,300),()=>{});
 const rk=spots(250,720).map(p=>({p,hp:3,s:1})),rkM=inst(new T.DodecahedronGeometry(1),mat(0x8a857a),rk.map(r=>r.p),(d,i)=>{d.scale.set(R()*2+.3,R()+.3,R()*2+.3);rk[i].s=max(d.scale.x,d.scale.z)});
@@ -374,7 +397,7 @@ $('ctx').style.visibility=cur?'visible':'hidden';if(cur)$('ctx').textContent=cur
 // lucht en camera
 const sunH=sin((time-.25)*2*PI),day=max(0,min(1,sunH*2+.3));
 const sky=new T.Color(0x0a1230).lerp(new T.Color(0x9cc4d8),day);if(abs(sunH)<.25)sky.lerp(new T.Color(0xe8915a),(.25-abs(sunH))*2.5);
-if(cam.position.y<0)sky.set(0x17506b);if(P.z<-1500)sky.set(0x6fb8f0);scene.background=sky;scene.fog.color=sky;scene.fog.far=P.z<-1500?520:cam.position.y<0?50:200+130*day;
+if(cam.position.y<0)sky.set(0x17506b);if(P.z<-1500)sky.set(0x6fb8f0);scene.fog.far=P.z<-1500?650:cam.position.y<0?70:320+250*day;
 sun.intensity=.1+day*.8;hemi.intensity=.25+day*.5;sun.position.set(cos((time-.25)*2*PI),sunH,.4);stars.material.opacity=1-day;stars.position.set(P.x,0,P.z);
 const hx=P.x,hy=P.y+2,hz=P.z,dx=sin(P.yaw)*cos(pitch),dy=sin(pitch),dz=cos(P.yaw)*cos(pitch);let dist=.5;
 while(dist<9){const x=hx+dx*(dist+.3),yy=hy+dy*(dist+.3),z=hz+dz*(dist+.3);if(yy<H(x,z)+.3||cols.some(b=>!b.off&&x>b.x0&&x<b.x1&&yy>b.y0&&yy<b.y1&&z>b.z0&&z<b.z1))break;dist+=.3}
@@ -592,7 +615,7 @@ const zon=new T.Mesh(new T.SphereGeometry(14,16,12),new T.MeshBasicMaterial({col
 water.geometry=new T.PlaneGeometry(1600,1600,240,240);water.material=new T.MeshPhongMaterial({color:0x2a86b0,transparent:true,opacity:.76,side:2,shininess:90,specular:0x88bbcc,flatShading:true});
 water.material.onBeforeCompile=q=>{q.uniforms.t=wind;q.vertexShader='uniform float t;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z+=sin(position.x*.35+t*1.6)*.12+cos(position.y*.3+t*1.2)*.12;')};
 const lamp=new T.MeshBasicMaterial({color:0xfff0b0});CP.forEach(([x,z])=>{for(const a of[-9,9])for(const b of[-24,4,26]){box(x+a,H(x+a,z+b)+1.6,z+b,.18,3.2,.18,0x2c2c34);const l=box(x+a,H(x+a,z+b)+3.3,z+b,.5,.5,.5,0);l.material=lamp}});
-sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
+sun.castShadow=true;scene.add(sun.target);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.far=250;sun.shadow.mapSize.set(touch?1024:3072,touch?1024:3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;
 function mooi(dt){const ar=AR[S.wear];vest.visible=helm.visible=!!ar;if(ar)vest.material=helm.material=mat(ar[5]);turboT-=dt;schildT-=dt;bol.visible=schildT>0;bol.position.set(P.x,P.y+1.1,P.z);
 const a=(time-.25)*2*PI,h=sin(a);sun.target.position.set(P.x,P.y,P.z);sun.position.set(P.x+cos(a)*90,P.y+max(.15,h)*90,P.z+36);
 zon.position.set(P.x+cos(a)*520,h*520,P.z+200);wolken.position.x=(wind.value*2)%200-100;const d=max(.2,min(1,h*2+.3));wm.color.setRGB(d,d,min(1,d*1.08));
