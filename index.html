@@ -491,7 +491,7 @@ reveal(P.x,P.z,2);for(const p of places)if(!found.has(p[0])&&hypot(p[1]-P.x,p[2]
 if(Q&&!Q.ret&&quest()[2]<0&&hypot(quest()[4]-P.x,quest()[5]-P.z)<(quest()[10]?6:15))finish();
 // contextknop
 gadgetStep(dt);if(Q){const t=target();beam.position.set(t.x,H(t.x,t.z)+30,t.z)}story(dt);cur=null;let best=9;for(const a of acts){const d=hypot(a.x-P.x,a.z-P.z);if(d<a.r&&abs(a.y-P.y)<2.5&&d<best){best=d;cur={label:typeof a.label=='function'?a.label():a.label,fn:a.fn}}}
-if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,'Ik loop even een rondje door de stad.',max(0,names.indexOf(n.name)),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
+if(!cur){const n=npcs.find(n=>n.g.visible&&hypot(n.x-P.x,n.z-P.z)<2.8);if(n){const reg=max(0,[[0,0],[0,550],[550,0],[0,-550],[-550,0]].findIndex(c=>hypot(n.hx-c[0],n.hz-c[1])<90));cur={label:'PRATEN',fn:()=>chat(n.name,n.line||'Ik loop even een rondje door de stad.',max(0,n.p|0),'n:'+n.name+(reg?'@'+reg:''),reg)}}}
 if(!cur){const i=trees.findIndex(t=>t.hp>0&&hypot(t.p[0]-P.x,t.p[2]-P.z)<3);if(i>=0)cur={label:'HAKKEN',fn:()=>{P.atk=.4;chop(i,S.bijl?S.bijl*2:1)}}}
 if(!cur){const i=rk.findIndex(r=>r.hp>0&&hypot(r.p[0]-P.x,r.p[2]-P.z)<r.s+1.5);if(i>=0)cur={label:'STEEN HAKKEN',fn:()=>{const r=rk[i],q=S.bijl==2?3:1;P.atk=.4;S.r.steen+=q;say('+'+q+' steen');if(!--r.hp){rkM.setMatrixAt(i,new T.Matrix4().makeScale(0,0,0));rkM.instanceMatrix.needsUpdate=true}}}}
 if(!cur&&swim)cur={label:'DUIK'};
