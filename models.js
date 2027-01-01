@@ -115,7 +115,7 @@ export function createLandmarks(THREE, scene, heightAt, material) {
       for (let seg = 0; seg <= segments; seg++) {
         const a = seg / segments * Math.PI * 2;
         const n = Math.sin(a * 3 + seed) * .13 + Math.sin(a * 7 + seed * 1.7) * .055;
-        const radial = radius * t * (1 + n);
+        const radial = radius * (1 - t) * (1 + n);
         const ridge = 1 + .14 * Math.sin(a * 5 + seed) + .07 * Math.cos(a * 9 + seed * 2);
         const shoulder = Math.sin(t * Math.PI) * .11;
         const y = height * Math.pow(t, 1.35) * ridge + height * shoulder * (1-t);
