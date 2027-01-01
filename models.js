@@ -141,7 +141,7 @@ export function createLandmarks(THREE, scene, heightAt, material) {
         const r = radius * t * (1 + noise);
         const peakVariation = 1 + .10 * Math.sin(angle * 5 + seed);
         const y = baseY + height * Math.pow(t, 1.45) * peakVariation;
-        positions.push(x + Math.cos(angle) * r, y, z + Math.sin(angle) * r);
+        positions.push(x + Math.cos(angle) * r, height * Math.pow(t, 1.45) * peakVariation, z + Math.sin(angle) * r);
         const shade = .76 + .2 * Math.sin(angle * 4 + seed) + .08 * (1 - t);
         const c = palette[Math.min(3, Math.max(0, Math.floor((1-t)*3)))].clone().multiplyScalar(shade);
         colors.push(c.r, c.g, c.b);
@@ -164,7 +164,7 @@ export function createLandmarks(THREE, scene, heightAt, material) {
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 1, flatShading: false
     }));
-    mesh.position.y = -baseY;
+    mesh.position.y = baseY;
     group.add(mesh);
   }
 
