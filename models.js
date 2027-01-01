@@ -4,114 +4,96 @@ export function createForest(THREE, scene, trees, material) {
   const up = new THREE.Vector3(0, 1, 0);
   const parts = [];
 
-  // Een vaste willekeurige waarde per boom: de vorm blijft stabiel
-  // wanneer de wereld opnieuw wordt opgebouwd.
   function random(index, salt) {
     const value = Math.sin((index + 1) * 127.1 + salt * 311.7) * 43758.5453;
     return value - Math.floor(value);
   }
 
-  function addInstances(geometry, color, makeTransform) {
+  function addInstances(geometry, color, transform) {
     const mesh = new THREE.InstancedMesh(geometry, material(color), count);
-
     for (let i = 0; i < count; i++) {
       dummy.position.set(0, 0, 0);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
-
-      makeTransform(dummy, trees[i], i);
+      transform(dummy, trees[i], i);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
-
     mesh.instanceMatrix.needsUpdate = true;
     mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     parts.push(mesh);
   }
 
-  // Stam: iets taps toelopend en met meer zijden dan de oude stam.
-  addInstances(
-    new THREE.CylinderGeometry(0.24, 0.43, 5.4, 9),
-    0x68452f,
-    (d, tree, i) => {
-      d.position.set(tree.p[0], tree.p[1] + 2.7 * tree.s, tree.p[2]);
-      d.scale.setScalar(tree.s);
-      d.rotation.y = random(i, 1) * Math.PI * 2;
-    }
-  );
+  // Tapered trunk with a broad root flare.
+  const trunk = new THREE.CylinderGeometry(.22, .58, 6.2, 11, 4);
+  const trunkPos = trunk.attributes.position;
+  for (let i = 0; i < trunkPos.count; i++) {
+    const y = trunkPos.getY(i);
+    const f = Math.max(0, (1.1 - y) / 2.2);
+    trunkPos.setX(i, trunkPos.getX(i) * (1 + f * .55));
+    trunkPos.setZ(i, trunkPos.getZ(i) * (1 + f * .55));
+  }
+  trunk.computeVertexNormals();
+  addInstances(trunk, 0x68452f, (d, tree, i) => {
+    d.position.set(tree.p[0], tree.p[1] + 3.1 * tree.s, tree.p[2]);
+    d.scale.setScalar(tree.s);
+    d.rotation.y = random(i, 1) * Math.PI * 2;
+  });
 
-  // Vijf takken per boom, in verschillende richtingen.
-  const branchGeometry = new THREE.CylinderGeometry(0.045, 0.12, 1, 7);
-  for (let branch = 0; branch < 5; branch++) {
-    addInstances(
-      branchGeometry,
-      0x765038,
-      (d, tree, i) => {
-        const angle = random(i, 10 + branch) * Math.PI * 2;
-        const startY = (2.1 + branch * 0.48) * tree.s;
-        const length = (1.25 + random(i, 30 + branch) * 0.65) * tree.s;
-        const rise = (0.45 + random(i, 40 + branch) * 0.35) * tree.s;
-        const direction = new THREE.Vector3(
-          Math.cos(angle) * length,
-          rise,
-          Math.sin(angle) * length
-        );
-        const base = new THREE.Vector3(
-          tree.p[0],
-          tree.p[1] + startY,
-          tree.p[2]
-        );
-
-        d.position.copy(base).addScaledVector(direction, 0.5);
-        d.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-        d.scale.set(1, direction.length(), 1);
-      }
-    );
+  // Exposed roots make the base sit into the ground instead of ending as a pole.
+  const rootGeo = new THREE.CylinderGeometry(.035, .16, 1, 7);
+  for (let root = 0; root < 4; root++) {
+    addInstances(rootGeo, 0x5b3b2a, (d, tree, i) => {
+      const a = root * Math.PI / 2 + random(i, 10 + root) * .35;
+      const len = (.8 + random(i, 20 + root) * .8) * tree.s;
+      const dir = new THREE.Vector3(Math.cos(a) * len, -.12 * tree.s, Math.sin(a) * len);
+      d.position.set(tree.p[0] + dir.x * .48, tree.p[1] + .12 * tree.s, tree.p[2] + dir.z * .48);
+      d.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+      d.scale.set(1, dir.length(), 1);
+    });
   }
 
-  // Bladerkroon: meerdere overlappende clusters geven een vollere,
-  // minder bolvormige kroon. Elke boom krijgt kleine vormverschillen.
-  const leafGeometry = new THREE.SphereGeometry(1, 11, 8);
-  const leafColors = [
-    0x315f32, 0x3c7138, 0x477b3d, 0x356b35,
-    0x568844, 0x2d592f, 0x416f35
-  ];
-
-  for (let cluster = 0; cluster < 7; cluster++) {
-    addInstances(
-      leafGeometry,
-      leafColors[cluster],
-      (d, tree, i) => {
-        const angle = random(i, 60 + cluster) * Math.PI * 2;
-        const radius = cluster === 0
-          ? 0
-          : (0.65 + random(i, 80 + cluster) * 0.9) * tree.s;
-        const height = (4.8 + random(i, 100 + cluster) * 1.8) * tree.s;
-        const width = (1.05 + random(i, 120 + cluster) * 0.42) * tree.s;
-
-        d.position.set(
-          tree.p[0] + Math.cos(angle) * radius,
-          tree.p[1] + height,
-          tree.p[2] + Math.sin(angle) * radius
-        );
-        d.rotation.set(
-          random(i, 140 + cluster) * 0.35,
-          angle,
-          random(i, 160 + cluster) * 0.35
-        );
-        d.scale.set(
-          width,
-          width * (0.85 + random(i, 180 + cluster) * 0.3),
-          width * (0.9 + random(i, 200 + cluster) * 0.35)
-        );
-      }
-    );
+  // Main boughs angle outward and upward from different heights.
+  const branchGeo = new THREE.CylinderGeometry(.035, .13, 1, 8, 1);
+  for (let branch = 0; branch < 7; branch++) {
+    addInstances(branchGeo, 0x765038, (d, tree, i) => {
+      const a = random(i, 30 + branch) * Math.PI * 2;
+      const start = (2.5 + (branch % 4) * .55) * tree.s;
+      const len = (1.35 + random(i, 40 + branch) * 1.15) * tree.s;
+      const rise = (.55 + random(i, 50 + branch) * .85) * tree.s;
+      const dir = new THREE.Vector3(Math.cos(a) * len, rise, Math.sin(a) * len);
+      d.position.set(tree.p[0], tree.p[1] + start, tree.p[2]).addScaledVector(dir, .5);
+      d.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+      d.scale.set(1, dir.length(), 1);
+    });
   }
 
+  // Leaf clusters use irregular, slightly pointed ellipsoids rather than round blobs.
+  const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+  const leafColors = [0x294f2c,0x356333,0x416f37,0x4b7c3d,0x5a8845,0x315a30,0x47763a,0x386b36,0x527f3d];
+  for (let cluster = 0; cluster < 11; cluster++) {
+    addInstances(leafGeo, leafColors[cluster % leafColors.length], (d, tree, i) => {
+      const a = random(i, 60 + cluster) * Math.PI * 2;
+      const ring = cluster === 0 ? 0 : .55 + random(i, 70 + cluster) * 1.45;
+      const layer = cluster < 4 ? 0 : cluster < 8 ? 1 : 2;
+      const y = (4.8 + layer * .72 + random(i, 80 + cluster) * 1.25) * tree.s;
+      const width = (1.0 + random(i, 90 + cluster) * .55) * tree.s;
+      d.position.set(
+        tree.p[0] + Math.cos(a) * ring * tree.s,
+        tree.p[1] + y,
+        tree.p[2] + Math.sin(a) * ring * tree.s
+      );
+      d.rotation.set(random(i, 100 + cluster) * .5, a, random(i, 110 + cluster) * .5);
+      d.scale.set(width * (1.05 + random(i, 120 + cluster) * .35),
+        width * (.72 + random(i, 130 + cluster) * .28),
+        width * (.8 + random(i, 140 + cluster) * .35));
+    });
+  }
   return parts;
 }
-
 
 // Natural mountain ranges: irregular rock silhouettes, layered shelves and scree.
 export function createLandmarks(THREE, scene, heightAt, material) {
