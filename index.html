@@ -37,7 +37,7 @@ if(i>=u.length)return fail('Three.js kon niet laden. Controleer je internetverbi
 const s=document.createElement('script');s.src=u[i];s.onload=()=>{try{const t=document.createElement('canvas');if(!(t.getContext('webgl2')||t.getContext('webgl')))return fail('WebGL is niet beschikbaar in deze browser. Zet hardwareversnelling aan of gebruik een andere browser.');game()}catch(e){fail('Start mislukt: '+e.message)}};s.onerror=()=>load(i+1);document.head.appendChild(s)}
 
 async function game(){
-  const { createForest, createLandmarks } = await import("./models.js");
+  const { createForest, createLandmarks } = await import("./models.js?v=2");
   const { createGroundSpots } = await import("./world.js");
 const T=THREE,$=id=>document.getElementById(id),R=Math.random,{sin,cos,abs,min,max,hypot,PI}=Math;
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.domElement.id='c';document.body.prepend(ren.domElement);
